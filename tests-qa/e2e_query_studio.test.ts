@@ -3,20 +3,13 @@
  */
 /**
  * @file e2e_query_studio.test.ts
- * @description End-to-end automated test suite for Talk2DB Query Studio.
+ * @description Optional database integration tests for Talk2DB Query Studio.
  *
- *  Simulates the complete user flow:
- *    1. App opens and connects to the Neon database
- *    2. User navigates to Query Studio
- *    3. User types: "show me employees whose salary is less than 60000"
- *    4. APIFreeLLM generates SQL from the prompt
- *    5. User clicks "Execute" / "Run"
- *    6. System runs the SQL against the LIVE Neon database
- *    7. Validates that ALL returned employees have salary < 60000
+ *  Exercises helper logic and optional read-only queries against an explicitly
+ *  provided disposable test database. Live checks are skipped by default.
+ *  Browser flows are covered in selenium_demo_e2e.py.
  *
- *  LIVE DATABASE: Neon PostgreSQL (ep-soft-scene-anwuoqex)
- *  AI PROVIDER  : APIFreeLLM only (key: apf_aw0e36217ydigdgs1uroiswk)
- *  NO MOCKS     : DB execution in Phase 5 and Phase 6 hits the real database.
+ *  LIVE DATABASE: TALK2DB_TEST_DATABASE_URL (optional; never hardcoded)
  *
  * @total_test_cases 29
  */
@@ -28,8 +21,8 @@ import { sanitizeConnectionString } from "../sql-chat-app/nextjs-app/src/lib/san
 import { formatDatabaseError } from "../sql-chat-app/nextjs-app/src/lib/errorFormatter";
 
 // ─── Environment ──────────────────────────────────────────────────────────────
-process.env.DB_ENCRYPTION_KEY  = "f03de73b88bcf04d1efc5e424263f698e82ef6fa4f738b584d43da2bc5df0de2";
-process.env.FREEAPI_KEY        = "apf_aw0e36217ydigdgs1uroiswk";
+process.env.DB_ENCRYPTION_KEY  = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+process.env.FREEAPI_KEY        = "apf_test_only_dummy_value";
 process.env.LLM_PROVIDER       = "apifreellm";
 process.env.GEMINI_API_KEY     = "";
 process.env.OPENAI_API_KEY     = "";
@@ -37,8 +30,14 @@ process.env.OPENROUTER_API_KEY = "";
 process.env.ANTHROPIC_API_KEY  = "";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-const NEON_CONNECTION_STRING =
-    "postgresql://neondb_owner:npg_XBEcV8OTJ3nH@ep-soft-scene-anwuoqex.c-6.us-east-1.aws.neon.tech/neondb?sslmode=require";
+// Never keep a real database URL in source. Live checks require an explicit,
+// disposable test database URL and are skipped by default.
+const TEST_DATABASE_URL = process.env.TALK2DB_TEST_DATABASE_URL ||
+    "postgresql://talk2db_test:local_only@127.0.0.1:5432/talk2db_test?sslmode=require";
+const describeLiveDb =
+    process.env.RUN_TALK2DB_LIVE_DB_TESTS === "true" && Boolean(process.env.TALK2DB_TEST_DATABASE_URL)
+        ? describe
+        : describe.skip;
 
 const NATURAL_LANGUAGE_PROMPT = "show me employees whose salary is less than 60000";
 
@@ -62,14 +61,13 @@ const EXPECTED_EMPLOYEES_UNDER_60K = [
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 /**
- * Execute a raw SQL query against the live Neon database.
- * Uses a fresh Client per call (Neon free-tier pattern).
- * Retries once on connection timeout to handle Neon free-tier cold starts.
+ * Execute a read-only query against the explicitly configured test database.
+ * Use a fresh client per call so each case checks a real connection.
  */
 async function executeLiveQuery(sql: string): Promise<{ columns: string[]; rows: any[] }> {
     const tryOnce = async () => {
         const client = new Client({
-            connectionString: NEON_CONNECTION_STRING,
+            connectionString: TEST_DATABASE_URL,
             ssl: { rejectUnauthorized: false },
             connectionTimeoutMillis: 20000,
             statement_timeout: 30000,
@@ -87,7 +85,7 @@ async function executeLiveQuery(sql: string): Promise<{ columns: string[]; rows:
     try {
         return await tryOnce();
     } catch (e: any) {
-        // Neon free tier can have a cold-start timeout — retry once
+        // Local or hosted test databases can briefly restart; retry once.
         if (e.message && (e.message.includes("timeout") || e.message.includes("ECONNRESET"))) {
             return await tryOnce();
         }
@@ -150,7 +148,7 @@ async function runQueryExecutionPipeline(
 // TEST SUITE
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe("Talk2DB E2E — Query Studio: employees with salary < 60000 (LIVE DB)", () => {
+describeLiveDb("Talk2DB E2E — Query Studio: employees with salary < 60000 (LIVE DB)", () => {
 
     // =========================================================================
     // PHASE 1 — Provider Configuration (TC-101 to TC-103)
@@ -181,13 +179,13 @@ describe("Talk2DB E2E — Query Studio: employees with salary < 60000 (LIVE DB)"
 
     // =========================================================================
     // PHASE 2 — Database Connection (TC-104 to TC-107)
-    // Open the app and connect to the Neon database.
+    // Open a database connection using the dedicated test URL.
     // =========================================================================
 
-    it("TC-104: Neon connection string sanitizes to a valid postgresql:// URL", () => {
-        const cleaned = sanitizeConnectionString(NEON_CONNECTION_STRING);
+    it("TC-104: Test connection string sanitizes to a valid postgresql:// URL", () => {
+        const cleaned = sanitizeConnectionString(TEST_DATABASE_URL);
         expect(cleaned.startsWith("postgresql://")).toBe(true);
-        expect(cleaned).toContain("neon.tech");
+        expect(cleaned).toContain(new URL(TEST_DATABASE_URL).hostname);
     });
 
     it("TC-105: DB_ENCRYPTION_KEY is exactly 64 hex characters (AES-256 requirement)", () => {
@@ -197,24 +195,24 @@ describe("Talk2DB E2E — Query Studio: employees with salary < 60000 (LIVE DB)"
     });
 
     it("TC-106: encrypt() stores the connection string as IV:ciphertext — never plaintext", () => {
-        const encrypted = encrypt(NEON_CONNECTION_STRING);
+        const encrypted = encrypt(TEST_DATABASE_URL);
         const parts = encrypted.split(":");
         expect(parts.length).toBe(2);
         expect(parts[0].length).toBe(32); // 16-byte IV = 32 hex chars
-        expect(encrypted).not.toContain("neondb_owner"); // plaintext never stored
+        expect(encrypted).not.toContain(TEST_DATABASE_URL); // plaintext never stored
     });
 
     it("TC-107: decrypt(encrypt(url)) round-trip returns original connection string", () => {
-        const encrypted = encrypt(NEON_CONNECTION_STRING);
-        expect(decrypt(encrypted)).toBe(NEON_CONNECTION_STRING);
+        const encrypted = encrypt(TEST_DATABASE_URL);
+        expect(decrypt(encrypted)).toBe(TEST_DATABASE_URL);
     });
 
     // =========================================================================
-    // PHASE 3 — Neon Database is Reachable and Has employees Table (TC-108 to TC-110)
+    // PHASE 3 — Test Database is Reachable and Has employees Table (TC-108 to TC-110)
     // Verify the live DB connection works and the employees table exists with data.
     // =========================================================================
 
-    it("TC-108: LIVE DB — can connect to Neon and run a health check query", async () => {
+    it("TC-108: LIVE DB — can connect and run a health check query", async () => {
         const { rows } = await executeLiveQuery("SELECT 1 AS ok");
         expect(rows[0].ok).toBe(1);
     }, 20000);
@@ -457,7 +455,7 @@ describe("Talk2DB E2E — Query Studio: employees with salary < 60000 (LIVE DB)"
         console.log("====================================================");
 
         // Step 1: Sanitize & encrypt DB connection string (simulates saving after UI connect)
-        const cleanUrl = sanitizeConnectionString(NEON_CONNECTION_STRING);
+        const cleanUrl = sanitizeConnectionString(TEST_DATABASE_URL);
         const encryptedUrl = encrypt(cleanUrl);
         const decryptedUrl = decrypt(encryptedUrl);
         expect(decryptedUrl).toBe(cleanUrl);
@@ -466,7 +464,7 @@ describe("Talk2DB E2E — Query Studio: employees with salary < 60000 (LIVE DB)"
         // Step 2: DB reachability check (simulates the test-connection before saving)
         const health = await executeLiveQuery("SELECT 1 AS ok");
         expect(health.rows[0].ok).toBe(1);
-        console.log("  [STEP 2] ✓ Live Neon database is reachable");
+        console.log("  [STEP 2] ✓ Test database is reachable");
 
         // Step 3: Schema introspection (simulates the app reading schema for LLM context)
         const schema = await executeLiveQuery(

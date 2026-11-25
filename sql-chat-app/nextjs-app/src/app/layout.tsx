@@ -19,7 +19,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         {/* Satoshi — modern geometric sans, served via Fontshare CDN */}
         <link rel="preconnect" href="https://api.fontshare.com" />

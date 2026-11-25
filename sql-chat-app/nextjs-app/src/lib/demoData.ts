@@ -1,3 +1,5 @@
+import { isSQLSafe } from "./sqlSafety";
+
 /**
  * demoData.ts
  *
@@ -198,16 +200,26 @@ export const DEMO_TABLE_LIST: DemoTable[] = Object.values(DEMO_TABLES);
 
 /**
  * Run a very simple in-memory "SQL-like" query against the demo data.
- * Supports:  SELECT * FROM table [LIMIT n]
- *            SELECT col1, col2 FROM table [LIMIT n]
+ * Supports simple SELECT projections, WHERE comparisons joined by AND,
+ * ORDER BY, and LIMIT. Unsupported SQL fails explicitly instead of silently
+ * returning unfiltered data.
  * Returns { columns, rows } or throws if the table is not found.
  */
 export function runDemoQuery(sql: string): { columns: string[]; rows: Record<string, unknown>[] } {
     const clean = sql.replace(/;\s*$/, "").trim();
 
-    // Extract LIMIT
+    // The guest endpoint must never silently execute partial or write SQL.
+    // Importing locally keeps this deterministic evaluator behind the same
+    // SELECT-only policy as the connected-database query path.
+    if (!isSQLSafe(clean)) throw new Error("Only safe SELECT queries are supported by the demo.");
+
+    if (/\b(?:JOIN|UNION|INTERSECT|EXCEPT|GROUP\s+BY|HAVING|OFFSET|WITH)\b/i.test(clean)) {
+        throw new Error("This demo supports simple SELECT, WHERE, ORDER BY, and LIMIT clauses only.");
+    }
+
+    // Extract LIMIT and reject malformed values instead of dropping the cap.
     const limitMatch = clean.match(/\bLIMIT\s+(\d+)/i);
-    const limit = limitMatch ? parseInt(limitMatch[1], 10) : 500;
+    const limit = Math.min(limitMatch ? parseInt(limitMatch[1], 10) : 500, 500);
 
     // Extract FROM table
     const fromMatch = clean.match(/\bFROM\s+"?(\w+)"?/i);
@@ -226,21 +238,92 @@ export function runDemoQuery(sql: string): { columns: string[]; rows: Record<str
     const selectRaw = selectMatch ? selectMatch[1].trim() : "*";
 
     let columns: string[];
+    let sourceColumns: string[];
     if (selectRaw === "*") {
         columns = table.columns.map(c => c.name);
+        sourceColumns = columns;
     } else {
-        columns = selectRaw.split(",").map(s => s.trim().replace(/"/g, "").split(/\s+as\s+/i)[0].trim());
-        // Validate columns exist
+        const projections = selectRaw.split(",").map(item => {
+            const match = item.trim().match(/^"?([a-z_]\w*)"?(?:\s+AS\s+"?([a-z_]\w*)"?)?$/i);
+            if (!match) throw new Error("Only simple column names and aliases are supported in the demo.");
+            return { source: match[1], output: match[2] || match[1] };
+        });
         const validCols = new Set(table.columns.map(c => c.name));
-        columns = columns.filter(c => validCols.has(c));
-        if (columns.length === 0) columns = table.columns.map(c => c.name);
+        if (projections.some(p => !validCols.has(p.source))) {
+            throw new Error(`Unknown column in SELECT list for table "${tableName}".`);
+        }
+        sourceColumns = projections.map(p => p.source);
+        columns = projections.map(p => p.output);
     }
 
-    const rows = table.rows
-        .slice(0, limit)
-        .map(row => {
+    const whereMatch = clean.match(/\bWHERE\b([\s\S]*?)(?=\bORDER\s+BY\b|\bLIMIT\b|$)/i);
+    const validCols = new Set(table.columns.map(c => c.name));
+    const conditions = whereMatch ? whereMatch[1].trim().split(/\s+AND\s+/i) : [];
+    const predicates = conditions.map(condition => {
+        const match = condition.match(/^"?([a-z_]\w*)"?\s*(IS\s+NOT\s+NULL|IS\s+NULL|ILIKE|LIKE|<=|>=|<>|!=|=|<|>)\s*(?:'((?:[^']|'')*)'|(\d+(?:\.\d+)?)|(TRUE|FALSE|NULL))?$/i);
+        if (!match) throw new Error("Unsupported WHERE condition in demo query.");
+        const column = match[1];
+        const operator = match[2].toUpperCase().replace(/\s+/g, " ");
+        if (!validCols.has(column)) throw new Error(`Unknown column "${column}" in WHERE clause.`);
+        if (operator !== "IS NULL" && operator !== "IS NOT NULL" && match[3] === undefined && match[4] === undefined && match[5] === undefined) {
+            throw new Error("Missing comparison value in WHERE clause.");
+        }
+        const rawValue = match[3] !== undefined ? match[3].replace(/''/g, "'") : match[4] !== undefined ? Number(match[4]) : match[5]?.toUpperCase();
+        return (row: Record<string, unknown>) => {
+            const actual = row[column];
+            if (operator === "IS NULL") return actual === null || actual === undefined;
+            if (operator === "IS NOT NULL") return actual !== null && actual !== undefined;
+            if (operator === "LIKE" || operator === "ILIKE") {
+                if (typeof rawValue !== "string" || typeof actual !== "string") return false;
+                const escaped = rawValue.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%/g, ".*").replace(/_/g, ".");
+                return new RegExp(`^${escaped}$`, operator === "ILIKE" ? "i" : "").test(actual);
+            }
+            let expected: unknown = rawValue;
+            if (rawValue === "TRUE") expected = true;
+            else if (rawValue === "FALSE") expected = false;
+            else if (rawValue === "NULL") expected = null;
+            let left: string | number = actual as string | number;
+            let right: string | number = expected as string | number;
+            if (typeof actual === "number" && typeof expected === "number") {
+                left = actual;
+                right = expected;
+            } else {
+                left = String(actual ?? "");
+                right = String(expected ?? "");
+            }
+            switch (operator) {
+                case "=": return actual === expected;
+                case "!=": case "<>": return actual !== expected;
+                case "<": return left < right;
+                case "<=": return left <= right;
+                case ">": return left > right;
+                case ">=": return left >= right;
+                default: return false;
+            }
+        };
+    });
+
+    const orderMatch = clean.match(/\bORDER\s+BY\s+"?([a-z_]\w*)"?(?:\s+(ASC|DESC))?/i);
+    if (/\bORDER\s+BY\b/i.test(clean) && !orderMatch) throw new Error("Unsupported ORDER BY clause in demo query.");
+    if (orderMatch && !validCols.has(orderMatch[1])) throw new Error(`Unknown column "${orderMatch[1]}" in ORDER BY clause.`);
+
+    let selectedRows = table.rows.filter(row => predicates.every(predicate => predicate(row)));
+    if (orderMatch) {
+        const orderColumn = orderMatch[1];
+        const direction = (orderMatch[2] || "ASC").toUpperCase() === "DESC" ? -1 : 1;
+        selectedRows = [...selectedRows].sort((a, b) => {
+            const av = a[orderColumn];
+            const bv = b[orderColumn];
+            if (av === bv) return 0;
+            if (av === null || av === undefined) return -direction;
+            if (bv === null || bv === undefined) return direction;
+            return (av < bv ? -1 : 1) * direction;
+        });
+    }
+
+    const rows = selectedRows.slice(0, limit).map(row => {
             const out: Record<string, unknown> = {};
-            for (const col of columns) out[col] = row[col] ?? null;
+            sourceColumns.forEach((source, index) => { out[columns[index]] = row[source] ?? null; });
             return out;
         });
 

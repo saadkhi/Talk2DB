@@ -12,7 +12,7 @@ import Link from "next/link";
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
 // ─────────────────────────────────────────────────────────────────────────────
-type Row = Record<string, any>;
+type Row = Record<string, unknown>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Hardcoded demo dataset  (mirrors demoData.ts so page works without any API)
@@ -404,7 +404,7 @@ function runLocalQuery(sql: string): { columns: string[]; rows: Row[]; error?: s
         const groupMatch = s.match(/group\s+by\s+(\w+)/);
         if (groupMatch) {
             const groupCol = groupMatch[1];
-            const groups = new Map<any, Row[]>();
+            const groups = new Map<unknown, Row[]>();
             for (const row of rows) {
                 const key = row[groupCol];
                 if (!groups.has(key)) groups.set(key, []);
@@ -488,8 +488,8 @@ function runLocalQuery(sql: string): { columns: string[]; rows: Row[]; error?: s
         if (rows.length > 0) columns = Object.keys(rows[0]);
 
         return { columns, rows };
-    } catch (e: any) {
-        return { columns: [], rows: [], error: e.message };
+    } catch (e: unknown) {
+        return { columns: [], rows: [], error: e instanceof Error ? e.message : String(e) };
     }
 }
 
@@ -594,8 +594,9 @@ function QueryTab() {
             if (generated) {
                 // Successfully converted to SQL
                 setSql(generated);
-                setNlFeedback(`Converted to SQL: "${aiPrompt}"`);
                 runQuery(generated);
+                // runQuery clears stale feedback; set the new confirmation after it.
+                setNlFeedback(`Converted to SQL: "${aiPrompt}"`);
             } else {
                 // Input was already SQL-like — run it directly
                 setSql(aiPrompt);

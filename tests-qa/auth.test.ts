@@ -1,4 +1,7 @@
 /**
+ * @jest-environment node
+ */
+/**
  * @file auth.test.ts
  * @description Comprehensive automated QA unit test suite for Talk2DB Authentication & Profiles module.
  * @total_test_cases 15
@@ -111,7 +114,7 @@ describe("Talk2DB Authentication & Profiles Suite (15 Test Cases)", () => {
     });
 
     it("TC-014: Dashboard profiles must read user schema database encryption keys dynamic variables", () => {
-        const encryptionKey = "f03de73b88bcf04d1efc5e424263f698e82ef6fa4f738b584d43da2bc5df0de2";
+        const encryptionKey = "0".repeat(64); // synthetic fixture, never a deployment key
         expect(encryptionKey.length).toEqual(64); // Full AES-256 key representation
     });
 
