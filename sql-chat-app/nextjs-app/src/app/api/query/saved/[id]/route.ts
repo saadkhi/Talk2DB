@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
@@ -25,7 +26,7 @@ export async function DELETE(_req: Request, ctx: Ctx) {
 
         await prisma.savedQuery.delete({ where: { id } });
         return NextResponse.json({ success: true });
-    } catch (e: any) {
-        return NextResponse.json({ error: e.message || "Failed to delete query" }, { status: 500 });
+    } catch (e: unknown) {
+        return NextResponse.json({ error: getErrorMessage(e) || "Failed to delete query" }, { status: 500 });
     }
 }

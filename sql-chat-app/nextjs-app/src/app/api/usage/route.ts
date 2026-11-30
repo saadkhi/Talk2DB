@@ -35,12 +35,24 @@ export async function GET(req: Request) {
         prisma.llmUsage.count({ where: { userId, success: true, createdAt: { gte: since } } }),
     ]);
 
-    const tokenAgg = await (prisma.llmUsage as any).aggregate({
+    const tokenAgg = await prisma.llmUsage.aggregate({
         where: { userId, createdAt: { gte: since } },
         _sum: { promptTokens: true, durationMs: true },
     });
 
-    const result: Record<string, any> = {
+    const result: {
+        windowDays: number;
+        since: string;
+        totalCalls: number;
+        successfulCalls: number;
+        failedCalls: number;
+        estimatedTokens: number;
+        totalDurationMs: number;
+        breakdown?: {
+            byProvider: { provider: string; calls: number; estimatedTokens: number }[];
+            bySource: { source: string; calls: number }[];
+        };
+    } = {
         windowDays: days,
         since: since.toISOString(),
         totalCalls: totalRows,

@@ -12,14 +12,14 @@ export async function DELETE(
     { params }: { params: Promise<{ id: string }> }
 ) {
     const session = await getServerSession(authOptions);
-    if (!session?.user || !isAdmin((session.user as any).email)) {
+    if (!session?.user || !isAdmin(session.user.email)) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const { id } = await params;
 
     // Prevent admin from deleting themselves
-    if ((session.user as any).id === id) {
+    if (session.user.id === id) {
         return NextResponse.json({ error: "Cannot delete your own account" }, { status: 400 });
     }
 

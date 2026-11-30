@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState, use } from "react";
+import React, { useCallback, useEffect, useState, use } from "react";
 import Link from "next/link";
 
 interface DashboardItem {
@@ -38,16 +38,18 @@ export default function TeamDashboardPage({ params }: { params: Promise<{ id: st
     const [pinning, setPinning] = useState(false);
     const [pinErr, setPinErr] = useState<string | null>(null);
 
-    const fetchItems = async () => {
-        setLoading(true);
+    const fetchItems = useCallback(async () => {
         const res = await fetch(`/api/team/${id}/dashboard`);
         const data = await res.json();
         if (res.ok) setItems(Array.isArray(data) ? data : []);
         else setError(data.error || "Failed to load dashboard");
         setLoading(false);
-    };
+    }, [id]);
 
-    useEffect(() => { fetchItems(); }, [id]);
+    useEffect(() => {
+        const timer = window.setTimeout(() => { void fetchItems(); }, 0);
+        return () => window.clearTimeout(timer);
+    }, [fetchItems]);
 
     const handlePin = async (e: React.FormEvent) => {
         e.preventDefault();

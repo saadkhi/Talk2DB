@@ -8,7 +8,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
-import { requireTeamMember, TeamAuthError, hasRole } from "@/lib/teamAuth";
+import { requireTeamMember, TeamAuthError } from "@/lib/teamAuth";
 
 type Ctx = { params: Promise<{ id: string }> };
 

@@ -1,4 +1,4 @@
-const fs = require('fs');
+import fs from 'node:fs';
 
 const file = 'src/app/dashboard/query-studio/page.tsx';
 let content = fs.readFileSync(file, 'utf8');

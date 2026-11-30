@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState, use } from "react";
+import React, { useCallback, useEffect, useState, use } from "react";
 import Link from "next/link";
 
 interface TeamQuery {
@@ -40,22 +40,25 @@ export default function TeamQueriesPage({ params }: { params: Promise<{ id: stri
     const [publishing, setPublishing] = useState(false);
     const [publishErr, setPublishErr] = useState<string | null>(null);
 
-    const fetchQueries = async (q?: string) => {
-        setLoading(true);
-        setError(null);
+    const fetchQueries = useCallback(async (q?: string) => {
         const url = q ? `/api/team/${id}/queries?q=${encodeURIComponent(q)}` : `/api/team/${id}/queries`;
         const res = await fetch(url);
         const data = await res.json();
         if (res.ok) setQueries(Array.isArray(data) ? data : []);
         else setError(data.error || "Failed to load queries");
         setLoading(false);
-    };
+    }, [id]);
 
-    useEffect(() => { fetchQueries(); }, [id]);
+    useEffect(() => {
+        const timer = window.setTimeout(() => { void fetchQueries(); }, 0);
+        return () => window.clearTimeout(timer);
+    }, [fetchQueries]);
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
-        fetchQueries(search);
+        setLoading(true);
+        setError(null);
+        void fetchQueries(search);
     };
 
     const handleFork = async (queryId: string, title: string) => {

@@ -1,4 +1,4 @@
-const fs = require('fs');
+import fs from 'node:fs';
 let content = fs.readFileSync('src/app/api/query/run/route.ts', 'utf8');
 
 // Imports

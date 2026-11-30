@@ -1,3 +1,4 @@
+import { getErrorMessage, getErrorName } from "@/lib/errorUtils";
 /**
  * llm.ts — Universal LLM client for Talk2DB
  *
@@ -152,9 +153,9 @@ const openRouterProvider: LLMProvider = {
         // Try primary model with 50s timeout
         try {
             return await tryModel(model, 50000);
-        } catch (primaryErr: any) {
+        } catch (primaryErr: unknown) {
             // If primary timed out or failed, try a fast fallback model
-            if (primaryErr.message?.includes("abort") || primaryErr.message?.includes("timeout") || primaryErr.name === "TimeoutError") {
+            if (getErrorMessage(primaryErr)?.includes("abort") || getErrorMessage(primaryErr)?.includes("timeout") || getErrorName(primaryErr) === "TimeoutError") {
                 console.error(`[OpenRouter] Primary model (${model}) timed out, trying fallback...`);
                 // Fallback: meta-llama is reliably fast on free tier
                 return await tryModel("meta-llama/llama-3.1-8b-instruct:free", 50000);
@@ -326,7 +327,7 @@ async function recordLlmUsage(data: {
 }): Promise<void> {
     try {
         const { default: prisma } = await import("./prisma");
-        await (prisma as any).llmUsage.create({ data });
+        await prisma.llmUsage.create({ data });
     } catch {
         // Best-effort — never block the user response
     }

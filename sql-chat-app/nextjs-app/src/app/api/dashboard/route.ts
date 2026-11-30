@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import prisma from "@/lib/prisma";
 
-export async function GET(req: Request) {
+export async function GET() {
     try {
         const session = await getServerSession();
         if (!session?.user?.email) {

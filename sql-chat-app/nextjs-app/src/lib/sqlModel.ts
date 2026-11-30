@@ -1,6 +1,7 @@
 import { Client } from "@gradio/client";
 
-let gradioClient: any = null;
+type SQLModelClient = Awaited<ReturnType<typeof Client.connect>>;
+let gradioClient: SQLModelClient | null = null;
 
 export async function getSQLClient() {
     if (gradioClient) return gradioClient;

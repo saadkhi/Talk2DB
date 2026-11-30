@@ -5,6 +5,7 @@
  * POST   — add a new team DB (owner/editor)
  * DELETE — remove a team DB by ?dbId=... (owner only)
  */
+import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
@@ -48,8 +49,8 @@ export async function POST(req: Request, ctx: Ctx) {
         let connectionString: string;
         try {
             connectionString = sanitizeConnectionString(raw);
-        } catch (e: any) {
-            return NextResponse.json({ error: e.message }, { status: 400 });
+        } catch (e: unknown) {
+            return NextResponse.json({ error: getErrorMessage(e) }, { status: 400 });
         }
 
         // Test the connection
@@ -61,7 +62,7 @@ export async function POST(req: Request, ctx: Ctx) {
             });
             await pool.query("SELECT 1");
             await pool.end();
-        } catch (e: any) {
+        } catch (e: unknown) {
             const friendly = formatDatabaseError(e);
             return NextResponse.json(
                 { error: friendly.friendlyMessage, suggestion: friendly.suggestion },

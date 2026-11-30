@@ -1,9 +1,11 @@
 "use client";
-import React, { useState, useEffect, useCallback } from "react";
+import { getErrorMessage } from "@/lib/errorUtils";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import GuestBanner from "@/components/guest/GuestBanner";
 import { usePageState } from "@/context/PageStateContext";
 import { useGuestGuard } from "@/lib/useGuestGuard";
 import type { TableInfo, TableData } from "@/context/PageStateContext";
+import type { DataRow } from "@/lib/dataTypes";
 
 /* ── Shared styles ─────────────────────────────────────────── */
 const card: React.CSSProperties = {
@@ -30,12 +32,12 @@ function Spinner({ size = 18 }: { size?: number }) {
 }
 
 /* ── Export helpers ────────────────────────────────────────── */
-function exportCSV(columns: string[], rows: any[], name: string) {
-    const esc = (v: any) => { const s = v == null ? "" : String(v); return s.includes(",") || s.includes('"') || s.includes("\n") ? `"${s.replace(/"/g, '""')}"` : s; };
+function exportCSV(columns: string[], rows: DataRow[], name: string) {
+    const esc = (v: unknown) => { const s = v == null ? "" : String(v); return s.includes(",") || s.includes('"') || s.includes("\n") ? `"${s.replace(/"/g, '""')}"` : s; };
     const csv = [columns.map(esc).join(","), ...rows.map(r => columns.map(c => esc(r[c])).join(","))].join("\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = `${name}.csv`; a.click();
 }
-function exportJSON(rows: any[], name: string) {
+function exportJSON(rows: DataRow[], name: string) {
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" })); a.download = `${name}.json`; a.click();
 }
 
@@ -44,7 +46,7 @@ export default function DatabaseBrowserPage() {
     const { databaseBrowser: s, setDatabaseBrowser: set } = usePageState();
     const {
         tables, loaded, search, selectedTable,
-        tableData, page, pageSize, activeTab, dataErr,
+        tableData, pageSize, activeTab, dataErr,
     } = s;
 
     const setTables        = (v: TableInfo[])          => set({ tables: v });
@@ -61,20 +63,19 @@ export default function DatabaseBrowserPage() {
     const [schemaErr, setSchemaErr]         = useState<string | null>(null);
     const [loadingData, setLoadingData]     = useState(false);
     const { isGuest, sessionReady, guardedSubmit } = useGuestGuard("browser");
+    const selectTableRef = useRef<((table: TableInfo, page: number, limit: number) => Promise<void>) | null>(null);
 
     /* Load schema — wait for session to resolve, then fetch the right endpoint */
     useEffect(() => {
         if (!sessionReady) return;
         if (loaded && !isGuest) return; // authenticated user already has real schema
         const endpoint = isGuest ? "/api/guest/schema" : "/api/schema";
-        setLoadingSchema(true);
-        set({ loaded: false });
         fetch(endpoint).then(r => r.json()).then(d => {
             if (d.error) throw new Error(d.error);
             const t = d.tables || [];
             setTables(t);
             set({ loaded: true });
-            if (t.length && !selectedTable) selectTable(t[0], 0, pageSize);
+            if (t.length && !selectedTable) void selectTableRef.current?.(t[0], 0, pageSize);
         }).catch(e => setSchemaErr(e.message)).finally(() => setLoadingSchema(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [sessionReady, isGuest]);
@@ -108,19 +109,21 @@ export default function DatabaseBrowserPage() {
                     if (!r.ok) throw new Error(d.error || "Failed to load table data");
                     setTableData(d);
                 }
-            } catch (e: any) { setDataErr(e.message); setTableData(null); }
+            } catch (e: unknown) { setDataErr(getErrorMessage(e)); setTableData(null); }
             finally { setLoadingData(false); }
         });
         setLoadingData(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isGuest, guardedSubmit]);
 
+    useEffect(() => {
+        selectTableRef.current = selectTable;
+    }, [selectTable]);
+
     const loadPage = (pg: number) => { if (selectedTable) selectTable(selectedTable, pg, pageSize); };
     const changePageSize = (sz: number) => { setPageSize(sz); if (selectedTable) selectTable(selectedTable, 0, sz); };
 
     const filtered = tables.filter(t => t.name.toLowerCase().includes(search.toLowerCase()));
-    const dbName = typeof window !== "undefined" ? new URL(window.location.href).hostname : "database";
-
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "20px", maxWidth: "1400px", margin: "0 auto", width: "100%" }}>
             <GuestBanner tool="browser" />

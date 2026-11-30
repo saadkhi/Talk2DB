@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
@@ -98,7 +99,7 @@ export async function POST(req: Request) {
         let responseText: string;
         try {
             responseText = await callLLM(systemPrompt, userMessage);
-        } catch (e: any) {
+        } catch (e: unknown) {
             if (process.env.NODE_ENV !== "production") {
                 console.error("LLM call failed:", e);
             }
@@ -124,12 +125,12 @@ export async function POST(req: Request) {
             conversation_id: conversation?.id ?? null,
             title: conversation?.title ?? null,
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         if (process.env.NODE_ENV !== "production") {
             console.error("Chat route error:", error);
         }
         return NextResponse.json(
-            { error: error.message || "Failed to generate response" },
+            { error: getErrorMessage(error) || "Failed to generate response" },
             { status: 500 }
         );
     }

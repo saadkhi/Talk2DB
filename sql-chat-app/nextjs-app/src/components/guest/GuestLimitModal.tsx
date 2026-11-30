@@ -78,7 +78,7 @@ export default function GuestLimitModal() {
 
                     {/* Body */}
                     <p style={{ fontSize: "14px", color: "#9CA3AF", lineHeight: 1.65, margin: "0 0 8px" }}>
-                        You've used all <strong style={{ color: "#fff" }}>{MAX_TRIALS} free tries</strong> for{" "}
+                        You&apos;ve used all <strong style={{ color: "#fff" }}>{MAX_TRIALS} free tries</strong> for{" "}
                         <strong style={{ color: "#a5b4fc" }}>{toolLabel}</strong>.
                     </p>
                     <p style={{ fontSize: "13px", color: "#6B7280", lineHeight: 1.6, margin: "0 0 28px" }}>

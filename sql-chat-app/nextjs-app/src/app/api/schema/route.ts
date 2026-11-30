@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
@@ -37,12 +38,12 @@ export async function GET() {
             })),
             relationships: schema.relationships,
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         if (process.env.NODE_ENV !== "production") {
             console.error("Schema introspection error:", error);
         }
         return NextResponse.json(
-            { error: error.message || "Failed to introspect schema" },
+            { error: getErrorMessage(error) || "Failed to introspect schema" },
             { status: 500 }
         );
     }

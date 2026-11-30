@@ -1,5 +1,6 @@
 "use client";
 
+import { getErrorMessage } from "@/lib/errorUtils";
 import React, { useState } from "react";
 import { useSession } from "next-auth/react";
 import { useDatabase } from "@/context/DatabaseContext";
@@ -33,8 +34,8 @@ export default function ConnectDBModal({ isOpen, onClose }: ConnectDBModalProps)
             await disconnectDatabase();
             setView("connect");
             onClose();
-        } catch (err: any) {
-            setDisconnectError(err.message || "Failed to disconnect");
+        } catch (err: unknown) {
+            setDisconnectError(getErrorMessage(err) || "Failed to disconnect");
         } finally {
             setDisconnecting(false);
         }
@@ -161,8 +162,8 @@ export default function ConnectDBModal({ isOpen, onClose }: ConnectDBModalProps)
                 setConnectedTableCount(null);
                 setConnectedTableNames([]);
             }, 3000);
-        } catch (err: any) {
-            setError(err.message || "Could not connect. Please check your credentials.");
+        } catch (err: unknown) {
+            setError(getErrorMessage(err) || "Could not connect. Please check your credentials.");
         } finally {
             setSubmitting(false);
         }
@@ -257,7 +258,7 @@ export default function ConnectDBModal({ isOpen, onClose }: ConnectDBModalProps)
                     </div>
 
                     <p style={{ fontSize: "13px", color: "#6B7280", lineHeight: 1.6, marginBottom: "22px" }}>
-                        Paste your connection string below — or the full <code style={{ background: "rgba(255,255,255,0.06)", padding: "1px 5px", borderRadius: "4px", fontSize: "11px", fontFamily: "monospace" }}>psql '...'</code> command. It's encrypted with AES-256 and stored securely — never logged or shared.
+                        Paste your connection string below — or the full <code style={{ background: "rgba(255,255,255,0.06)", padding: "1px 5px", borderRadius: "4px", fontSize: "11px", fontFamily: "monospace" }}>psql &apos;...&apos;</code> command. It&apos;s encrypted with AES-256 and stored securely — never logged or shared.
                     </p>
 
                     <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>

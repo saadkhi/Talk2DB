@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
@@ -71,10 +72,10 @@ export async function POST(req: Request) {
                 userId: user.id,
                 source: "query",
             });
-        } catch (e: any) {
+        } catch (e: unknown) {
             if (process.env.NODE_ENV !== "production") console.error("LLM call failed:", e);
             return NextResponse.json({
-                error: e.message || "AI service unavailable. Please try again.",
+                error: getErrorMessage(e) || "AI service unavailable. Please try again.",
             }, { status: 503 });
         }
 
@@ -98,10 +99,10 @@ export async function POST(req: Request) {
             : `${cleanSql} LIMIT 500`;
 
         return NextResponse.json({ sql: safeSql });
-    } catch (error: any) {
+    } catch (error: unknown) {
         if (process.env.NODE_ENV !== "production") console.error("Query route error:", error);
         return NextResponse.json({
-            error: error.message || "Query generation failed",
+            error: getErrorMessage(error) || "Query generation failed",
         }, { status: 500 });
     }
 }

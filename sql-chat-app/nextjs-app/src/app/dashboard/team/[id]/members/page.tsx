@@ -11,14 +11,6 @@ interface Member {
 
 const ROLE_COLORS: Record<string, string> = { owner: "#f59e0b", editor: "#6366f1", viewer: "#6B7280" };
 
-const badge = (role: string): React.CSSProperties => ({
-    display: "inline-block", padding: "2px 10px", borderRadius: "20px",
-    fontSize: "10px", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase",
-    background: `${ROLE_COLORS[role] ?? "#6B7280"}18`,
-    color: ROLE_COLORS[role] ?? "#6B7280",
-    border: `1px solid ${ROLE_COLORS[role] ?? "#6B7280"}30`,
-});
-
 function timeAgo(iso: string) {
     const diff = Date.now() - new Date(iso).getTime();
     const d = Math.floor(diff / 86400000);

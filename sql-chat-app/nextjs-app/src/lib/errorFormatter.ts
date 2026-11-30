@@ -1,3 +1,5 @@
+import { getErrorCode, getErrorMessage, getErrorSeverity } from "@/lib/errorUtils";
+
 export interface FriendlyError {
     message: string;
     friendlyMessage: string;
@@ -6,10 +8,10 @@ export interface FriendlyError {
     suggestion?: string;
 }
 
-export function formatDatabaseError(err: any): FriendlyError {
-    const rawMessage = err?.message || String(err || "Unknown database error");
-    const code = String(err?.code || "");
-    const severity = String(err?.severity || "");
+export function formatDatabaseError(err: unknown): FriendlyError {
+    const rawMessage = getErrorMessage(err);
+    const code = getErrorCode(err) ?? "";
+    const severity = getErrorSeverity(err) ?? "";
 
     const friendly: FriendlyError = {
         message: rawMessage,

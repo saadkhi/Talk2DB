@@ -17,7 +17,7 @@ export async function GET(_req: Request, ctx: Ctx) {
     const { id } = await ctx.params;
     const session = await getServerSession(authOptions);
     try {
-        const { member, team } = await requireTeamMember(session, id, "viewer");
+        const { member } = await requireTeamMember(session, id, "viewer");
 
         const full = await prisma.team.findUnique({
             where: { id },

@@ -1,4 +1,4 @@
-const fs = require('fs');
+import fs from 'node:fs';
 
 const file = 'src/app/api/user/connect-db/route.ts';
 let content = fs.readFileSync(file, 'utf8');

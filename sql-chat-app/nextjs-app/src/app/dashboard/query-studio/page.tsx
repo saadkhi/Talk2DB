@@ -1,4 +1,5 @@
 "use client";
+import { getErrorMessage, getErrorName } from "@/lib/errorUtils";
 import React, { useRef, useEffect, useCallback, useState } from "react";
 import DataTable from "@/components/data/DataTable";
 import SQLEditor from "@/components/SQLEditor";
@@ -9,6 +10,7 @@ import { useQueryHistory } from "@/context/QueryHistoryContext";
 import { useGuestGuard } from "@/lib/useGuestGuard";
 import { exportCSV, exportExcel } from "@/lib/exportUtils";
 import type { TableInfo, ColumnHint, QueryGuardrail } from "@/context/PageStateContext";
+import type { DataRow, QueryData } from "@/lib/dataTypes";
 import dynamic from "next/dynamic";
 
 const PivotTableWrapper = dynamic(() => import("@/components/PivotTableWrapper"), { ssr: false });
@@ -46,7 +48,7 @@ function fmtElapsed(ms: number) {
 export default function QueryStudioPage() {
     const { queryStudio: s, setQueryStudio: set } = usePageState();
     const { addEntry } = useQueryHistory();
-    const { isGuest, sessionReady, trialsLeft, guardedSubmit } = useGuestGuard("query");
+    const { isGuest, sessionReady, guardedSubmit } = useGuestGuard("query");
 
     const {
         tables, loadingSchema, schemaError, tableSearch, selectedTable,
@@ -61,10 +63,10 @@ export default function QueryStudioPage() {
     const setSelectedTable  = (v: TableInfo | null)      => set({ selectedTable: v });
     const setPrompt         = (v: string)                => set({ prompt: v });
     const setGeneratedSql   = (v: string)                => set({ generatedSql: v });
-    const setEditedSql      = (v: string)                => set({ editedSql: v });
+    const setEditedSql      = useCallback((v: string)    => set({ editedSql: v }), [set]);
     const setColumns        = (v: string[])              => set({ columns: v });
-    const setRows           = (v: any[])                 => set({ rows: v });
-    const setResults        = (v: any[] | undefined)     => set({ results: v });
+    const setRows           = (v: DataRow[])             => set({ rows: v });
+    const setResults        = (v: QueryData[] | undefined) => set({ results: v });
     const setHasResult      = (v: boolean)               => set({ hasResult: v });
     const setRowError       = (v: string | null)         => set({ rowError: v });
     const setGenError       = (v: string | null)         => set({ genError: v });
@@ -108,9 +110,10 @@ export default function QueryStudioPage() {
     /* refs */
     const promptCardRef = useRef<HTMLDivElement | null>(null);
     const resultsRef    = useRef<HTMLDivElement>(null);
+    const runSqlRef = useRef<((sqlOverride?: string, promptOverride?: string, retryCount?: number) => Promise<void>) | null>(null);
 
     /* keep edit box in sync when AI generates new SQL */
-    useEffect(() => { setEditedSql(generatedSql); }, [generatedSql]);
+    useEffect(() => { setEditedSql(generatedSql); }, [generatedSql, setEditedSql]);
 
     /* scroll to results after run */
     useEffect(() => {
@@ -177,7 +180,7 @@ export default function QueryStudioPage() {
             });
             if (!res.ok) throw new Error("Failed to pin");
             alert("Pinned to Dashboard!");
-        } catch (err: any) {
+        } catch (err: unknown) {
             console.error(err);
             alert("Could not pin to dashboard.");
         } finally {
@@ -193,7 +196,7 @@ export default function QueryStudioPage() {
 
             if (e.key === "Enter") {
                 e.preventDefault();
-                if (!running && editedSql.trim()) runSQL();
+                if (!running && editedSql.trim()) void runSqlRef.current?.();
             }
             if (e.key === "k" || e.key === "K") {
                 e.preventDefault();
@@ -210,7 +213,6 @@ export default function QueryStudioPage() {
         };
         window.addEventListener("keydown", handler);
         return () => window.removeEventListener("keydown", handler);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [running, editedSql, rows, columns, prompt]);
 
     /* ── runSQL — executes SQL, records history, auto-retries on DB error ── */
@@ -269,7 +271,7 @@ export default function QueryStudioPage() {
                             setEditedSql(fixData.sql);
                             setRetrying(false);
                             // Re-run with fixed SQL (no further retry)
-                            await runSQL(fixData.sql, activePrompt, 1);
+                            await runSqlRef.current?.(fixData.sql, activePrompt, 1);
                             return;
                         }
                     } catch {
@@ -328,11 +330,11 @@ export default function QueryStudioPage() {
                 .catch(e => console.error(e))
                 .finally(() => setLoadingFollowUps(false));
             }
-        } catch (e: any) {
+        } catch (e: unknown) {
             stopTimer();
-            if (e?.name === "AbortError") return; // user cancelled — no history entry
+            if (getErrorName(e) === "AbortError") return; // user cancelled — no history entry
             const execTimeMs = Date.now() - t0;
-            const errMsg = e.message || "Execution failed";
+            const errMsg = getErrorMessage(e) || "Execution failed";
             addEntry({
                 prompt: activePrompt, sql, columns: [], rows: [],
                 rowCount: 0, execTimeMs, status: "error", errorMessage: errMsg,
@@ -347,6 +349,10 @@ export default function QueryStudioPage() {
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [editedSql, prompt, addEntry]);
+
+    useEffect(() => {
+        runSqlRef.current = runSQL;
+    }, [runSQL]);
 
     /* ── click a table: fill SQL editor + run it ─────────────────────────── */
     const handleTableClick = useCallback(async (t: TableInfo) => {
@@ -382,8 +388,8 @@ export default function QueryStudioPage() {
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || "Generation failed");
                 setGeneratedSql(data.sql ?? "");
-            } catch (e: any) {
-                setGenError(e.message);
+            } catch (e: unknown) {
+                setGenError(getErrorMessage(e));
             } finally {
                 setGenerating(false);
             }
@@ -425,8 +431,8 @@ export default function QueryStudioPage() {
             } else {
                 setExplainPlanSummary(`Error: ${data.error}`);
             }
-        } catch (e: any) {
-            setExplainPlanSummary(`Error: ${e.message}`);
+        } catch (e: unknown) {
+            setExplainPlanSummary(`Error: ${getErrorMessage(e)}`);
         } finally {
             setExplainPlanLoading(false);
         }
@@ -450,8 +456,8 @@ export default function QueryStudioPage() {
             setSaveTitle("");
             setSaveTags("");
             alert("Query saved to library!");
-        } catch (e: any) {
-            alert(e.message || "Failed to save query");
+        } catch (e: unknown) {
+            alert(getErrorMessage(e) || "Failed to save query");
         } finally {
             setSavingQuery(false);
         }
@@ -841,8 +847,8 @@ export default function QueryStudioPage() {
                                                                 <svg width="14" height="14" fill="none" stroke="#fbbf24" strokeWidth="2.5" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" /></svg>
                                                             </div>
                                                             <div>
-                                                                <p style={{ fontSize: "13px", fontWeight: 700, color: "#fbbf24", margin: "0 0 4px" }}>No matching data found — here's why</p>
-                                                                <p style={{ fontSize: "12px", color: "#D1D5DB", margin: 0, lineHeight: 1.55 }}>Your query ran successfully but returned 0 rows. The filter values below don't match anything in the database.</p>
+                                                                <p style={{ fontSize: "13px", fontWeight: 700, color: "#fbbf24", margin: "0 0 4px" }}>No matching data found — here&apos;s why</p>
+                                                                <p style={{ fontSize: "12px", color: "#D1D5DB", margin: 0, lineHeight: 1.55 }}>Your query ran successfully but returned 0 rows. The filter values below don&apos;t match anything in the database.</p>
                                                             </div>
                                                         </div>
                                                         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
@@ -851,7 +857,7 @@ export default function QueryStudioPage() {
                                                                     <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                                                                         <code style={{ fontSize: "11px", fontFamily: "monospace", background: "rgba(99,102,241,0.15)", color: "#a5b4fc", padding: "2px 8px", borderRadius: "5px" }}>{hint.column}</code>
                                                                         <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>was filtered by</span>
-                                                                        <code style={{ fontSize: "11px", fontFamily: "monospace", background: "rgba(239,68,68,0.12)", color: "#fca5a5", padding: "2px 8px", borderRadius: "5px", textDecoration: "line-through" }}>'{hint.queriedValue}'</code>
+                                                                        <code style={{ fontSize: "11px", fontFamily: "monospace", background: "rgba(239,68,68,0.12)", color: "#fca5a5", padding: "2px 8px", borderRadius: "5px", textDecoration: "line-through" }}>&apos;{hint.queriedValue}&apos;</code>
                                                                     </div>
                                                                     {hint.suggestions.length > 0 && (
                                                                         <div>
@@ -860,7 +866,7 @@ export default function QueryStudioPage() {
                                                                                 {hint.suggestions.map(s => (
                                                                                     <button key={s} onClick={() => applySuggestion(hint, s)} disabled={running}
                                                                                         style={{ padding: "4px 12px", borderRadius: "20px", fontSize: "12px", fontWeight: 600, background: "rgba(16,185,129,0.12)", border: "1px solid rgba(16,185,129,0.3)", color: "#34d399", cursor: "pointer", fontFamily: "monospace" }}>
-                                                                                        ✓ Use '{s}'
+                                                                                        ✓ Use &apos;{s}&apos;
                                                                                     </button>
                                                                                 ))}
                                                                             </div>

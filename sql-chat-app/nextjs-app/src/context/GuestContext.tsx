@@ -69,7 +69,10 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
     const [blockedTool, setBlockedTool] = useState<GuestTool | null>(null);
 
     // Hydrate from localStorage after mount (avoid SSR mismatch)
-    useEffect(() => { setTrials(loadTrials()); }, []);
+    useEffect(() => {
+        const timer = window.setTimeout(() => setTrials(loadTrials()), 0);
+        return () => window.clearTimeout(timer);
+    }, []);
 
     const isLimitReached = useCallback(
         (tool: GuestTool) => trials[tool] >= MAX_TRIALS,

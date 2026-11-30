@@ -3,7 +3,6 @@
 import React from "react";
 import styles from "./AssistantCard.module.css";
 import SQLHighlighter from "./SQLHighlighter";
-import ResultsTable from "./ResultsTable";
 
 interface AssistantCardProps {
     content: string;

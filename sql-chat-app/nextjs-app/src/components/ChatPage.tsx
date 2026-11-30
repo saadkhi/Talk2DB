@@ -25,7 +25,7 @@ interface ChatPageProps {
 const ChatPage: React.FC<ChatPageProps> = ({ onRequireAuth }) => {
     const { data: session, status } = useSession();
     const isAuthenticated = status === "authenticated";
-    const user = session?.user as any;
+    const user = session?.user;
 
     const [guestPromptCount, setGuestPromptCount] = useState<number>(0);
     const [showLimitReached, setShowLimitReached] = useState(false);
@@ -41,13 +41,14 @@ const ChatPage: React.FC<ChatPageProps> = ({ onRequireAuth }) => {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
 
     useEffect(() => {
-        if (typeof window !== 'undefined') {
+        const timer = window.setTimeout(() => {
             const count = parseInt(localStorage.getItem('guest_prompt_count') || '0', 10);
             setGuestPromptCount(count);
             if (!isAuthenticated && count >= 5) {
                 setShowLimitReached(true);
             }
-        }
+        }, 0);
+        return () => window.clearTimeout(timer);
     }, [isAuthenticated]);
 
     const scrollToBottom = () => {
@@ -71,11 +72,14 @@ const ChatPage: React.FC<ChatPageProps> = ({ onRequireAuth }) => {
     };
 
     useEffect(() => {
+        const timer = window.setTimeout(() => {
         if (isAuthenticated) {
-            fetchConversations();
+            void fetchConversations();
         } else {
             setConversations([]);
         }
+        }, 0);
+        return () => window.clearTimeout(timer);
     }, [isAuthenticated]);
 
     const loadConversation = async (id: string) => {
@@ -148,7 +152,7 @@ const ChatPage: React.FC<ChatPageProps> = ({ onRequireAuth }) => {
         setMessages((prev) => [...prev, { role: 'user', content: userMessage }]);
 
         try {
-            const payload: any = { message: userMessage };
+            const payload: { message: string; conversation_id?: string } = { message: userMessage };
             if (currentConversationId) {
                 payload.conversation_id = currentConversationId;
             }

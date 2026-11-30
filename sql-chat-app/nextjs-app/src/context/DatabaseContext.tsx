@@ -56,16 +56,16 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
             const res = await fetch("/api/user/profile");
             if (res.ok) {
                 const profile = await res.json();
-                const fetchedConns = profile.connections || [];
+                const fetchedConns: DbConnection[] = profile.connections || [];
                 setConnections(fetchedConns);
                 
                 if (fetchedConns.length > 0) {
                     const savedId = localStorage.getItem("talk2db_active_connection");
-                    const hasSaved = fetchedConns.some((c: any) => c.id === savedId);
+                    const hasSaved = fetchedConns.some((c) => c.id === savedId);
                     if (hasSaved) {
                         setActiveConnectionIdState(savedId);
                     } else {
-                        const defaultConn = fetchedConns.find((c: any) => c.isDefault) || fetchedConns[0];
+                        const defaultConn = fetchedConns.find((c) => c.isDefault) || fetchedConns[0];
                         setActiveConnectionIdState(defaultConn.id);
                     }
                 } else {
@@ -102,7 +102,8 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     }, [activeConnectionId, checkConnectionStatus]);
 
     useEffect(() => {
-        checkConnectionStatus();
+        const timer = window.setTimeout(() => { void checkConnectionStatus(); }, 0);
+        return () => window.clearTimeout(timer);
     }, [checkConnectionStatus]);
 
     return (

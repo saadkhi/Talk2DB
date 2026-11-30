@@ -1,13 +1,15 @@
+import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import type { Session } from "next-auth";
+import type { Prisma } from "@prisma/client";
 
 /** Resolve the real DB user from a session, using email as a fallback. */
 async function resolveUser(session: Session) {
-    const tokenId = (session.user as any).id as string | undefined;
+    const tokenId = session.user.id;
 
     if (tokenId) {
         const user = await prisma.user.findUnique({
@@ -39,7 +41,7 @@ export async function GET() {
 
         if (!user) {
             return NextResponse.json({
-                id: (session.user as any).id ?? null,
+                id: session.user.id ?? null,
                 name: session.user.name ?? null,
                 email: session.user.email ?? null,
             });
@@ -55,9 +57,9 @@ export async function GET() {
                 orderBy: { createdAt: "asc" },
             }),
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         if (process.env.NODE_ENV !== "production") console.error("Profile GET error:", error);
-        return NextResponse.json({ error: error.message || "Failed to fetch profile" }, { status: 500 });
+        return NextResponse.json({ error: getErrorMessage(error) || "Failed to fetch profile" }, { status: 500 });
     }
 }
 
@@ -73,18 +75,18 @@ export async function PATCH(req: Request) {
             return NextResponse.json({ error: "Account not found. Please sign out and sign back in." }, { status: 404 });
         }
 
-        const body = await req.json();
+        const body: Record<string, unknown> = await req.json();
         const { name, currentPassword, newPassword } = body;
-        const updateData: Record<string, any> = {};
+        const updateData: Prisma.UserUpdateInput = {};
 
         if (name !== undefined) {
-            if (!name.trim()) return NextResponse.json({ error: "Name cannot be empty" }, { status: 400 });
+            if (typeof name !== "string" || !name.trim()) return NextResponse.json({ error: "Name cannot be empty" }, { status: 400 });
             updateData.name = name.trim();
         }
 
         if (newPassword !== undefined) {
-            if (!currentPassword) return NextResponse.json({ error: "Current password is required" }, { status: 400 });
-            if (newPassword.length < 8) return NextResponse.json({ error: "New password must be at least 8 characters" }, { status: 400 });
+            if (typeof currentPassword !== "string" || !currentPassword) return NextResponse.json({ error: "Current password is required" }, { status: 400 });
+            if (typeof newPassword !== "string" || newPassword.length < 8) return NextResponse.json({ error: "New password must be at least 8 characters" }, { status: 400 });
             if (!user.password) return NextResponse.json({ error: "Cannot change password for OAuth accounts" }, { status: 400 });
 
             const valid = await bcrypt.compare(currentPassword, user.password);
@@ -104,8 +106,8 @@ export async function PATCH(req: Request) {
         });
 
         return NextResponse.json({ success: true, user: updated });
-    } catch (error: any) {
+    } catch (error: unknown) {
         if (process.env.NODE_ENV !== "production") console.error("Profile PATCH error:", error);
-        return NextResponse.json({ error: error.message || "Failed to update profile" }, { status: 500 });
+        return NextResponse.json({ error: getErrorMessage(error) || "Failed to update profile" }, { status: 500 });
     }
 }

@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
@@ -8,6 +9,26 @@ import { getSchema } from "../schema/route";
 import { rateLimit, getIdentifier, RATE_LIMITS } from "@/lib/rateLimit";
 import { resolveUserWithDb } from "@/lib/resolveUser";
 import { checkPromptGuardrail } from "@/lib/promptGuardrail";
+import type { DataRow } from "@/lib/dataTypes";
+
+interface ChartConfig {
+    sql: string;
+    chartType: string;
+    xKey: string;
+    yKeys: string[];
+    title?: string;
+}
+
+function isChartConfig(value: unknown): value is ChartConfig {
+    if (typeof value !== "object" || value === null) return false;
+    const config = value as Record<string, unknown>;
+    return typeof config.sql === "string"
+        && typeof config.chartType === "string"
+        && typeof config.xKey === "string"
+        && Array.isArray(config.yKeys)
+        && config.yKeys.every((key) => typeof key === "string")
+        && (config.title === undefined || typeof config.title === "string");
+}
 
 export async function POST(req: Request) {
     // Rate limiting
@@ -60,9 +81,9 @@ export async function POST(req: Request) {
             const schema = await getSchema(user.dbConnectionString);
             schemaContext = schema.tables
                 .map(
-                    (t: any) =>
+                    (t) =>
                         `Table: ${t.name}\nColumns: ${t.columns
-                            .map((c: any) => `${c.name} (${c.type})`)
+                            .map((c) => `${c.name} (${c.type})`)
                             .join(", ")}`
                 )
                 .join("\n\n");
@@ -116,7 +137,7 @@ Return ONLY a JSON object (no markdown, no explanation, no \`\`\`json wrapper):
   "title": "Descriptive Chart Title"
 }`;
 
-        let chartConfig: any;
+        let chartConfig: ChartConfig;
         try {
             const raw = await callLLM(
                 "You are a PostgreSQL and Recharts visualization expert. Return ONLY a single valid JSON block containing sql, chartType, xKey, yKeys and title keys.",
@@ -124,13 +145,15 @@ Return ONLY a JSON object (no markdown, no explanation, no \`\`\`json wrapper):
             );
 
             const cleanJSON = raw.replace(/```json|```/gi, "").trim();
-            chartConfig = JSON.parse(cleanJSON);
-        } catch (e: any) {
+            const parsed: unknown = JSON.parse(cleanJSON);
+            if (!isChartConfig(parsed)) throw new Error("AI response is missing required chart configuration fields.");
+            chartConfig = parsed;
+        } catch (e: unknown) {
             if (process.env.NODE_ENV !== 'production') {
                 console.error("OpenRouter chart config extraction failed:", e);
             }
             return NextResponse.json(
-                { error: `Visualization config parsing failed: ${e.message || "Invalid AI output format"}` },
+                { error: `Visualization config parsing failed: ${getErrorMessage(e) || "Invalid AI output format"}` },
                 { status: 500 }
             );
         }
@@ -161,8 +184,8 @@ Return ONLY a JSON object (no markdown, no explanation, no \`\`\`json wrapper):
                 columns,
                 // Coerce numeric string columns to actual numbers so Recharts renders correctly.
                 // PostgreSQL COUNT/SUM/AVG always come back as strings from the pg driver.
-                data: rows.map((row: any) => {
-                    const patched: any = { ...row };
+                data: rows.map((row) => {
+                    const patched: DataRow = { ...row };
                     for (const key of finalYKeys) {
                         const v = patched[key];
                         if (v !== null && v !== undefined && !isNaN(Number(v))) {
@@ -172,19 +195,19 @@ Return ONLY a JSON object (no markdown, no explanation, no \`\`\`json wrapper):
                     return patched;
                 }),
             });
-        } catch (dbError: any) {
+        } catch (dbError: unknown) {
             return NextResponse.json(
                 {
-                    error: `Visualization execution failed: ${dbError.message || "Failed running chart query"}`,
+                    error: `Visualization execution failed: ${getErrorMessage(dbError) || "Failed running chart query"}`,
                     sql: safeSql,
                 },
                 { status: 422 }
             );
         }
-    } catch (error: any) {
+    } catch (error: unknown) {
         if (process.env.NODE_ENV !== 'production') {
             console.error("Data Visualizer configuration helper error:", error);
         }
-        return NextResponse.json({ error: error.message || "Critical error building visualization chart" }, { status: 500 });
+        return NextResponse.json({ error: getErrorMessage(error) || "Critical error building visualization chart" }, { status: 500 });
     }
 }

@@ -97,8 +97,8 @@ export const authOptions: NextAuthOptions = {
         },
         async session({ session, token }) {
             if (session.user) {
-                (session.user as any).id = token.id;
-                (session.user as any).provider = token.provider;
+                session.user.id = token.id;
+                session.user.provider = token.provider;
             }
             return session;
         },

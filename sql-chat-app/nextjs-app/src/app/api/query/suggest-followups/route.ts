@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
@@ -16,7 +17,7 @@ async function getSchemaContext(encryptedUrl: string): Promise<string> {
              WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
              ORDER BY table_name`
         );
-        const tableNames = tablesResult.rows.map((r: any) => r.table_name as string);
+        const tableNames = tablesResult.rows.map((r) => r.table_name as string);
         const tables = await Promise.all(
             tableNames.map(async (tableName) => {
                 const safeTable = tableName.replace(/'/g, "''");
@@ -26,7 +27,7 @@ async function getSchemaContext(encryptedUrl: string): Promise<string> {
                      WHERE table_name = '${safeTable}' AND table_schema = 'public'
                      ORDER BY ordinal_position`
                 );
-                const cols = colResult.rows.map((c: any) => `${c.column_name}: ${c.data_type}`).join(", ");
+                const cols = colResult.rows.map((c) => `${c.column_name}: ${c.data_type}`).join(", ");
                 return `Table: "${tableName}" - Columns: ${cols}`;
             })
         );
@@ -81,18 +82,18 @@ Do not include markdown blocks, just the raw JSON array.`;
             const cleaned = rawResponse.replace(/```json\s*/i, "").replace(/```\s*/, "").trim();
             suggestions = JSON.parse(cleaned);
             if (!Array.isArray(suggestions)) throw new Error("Not an array");
-        } catch (e) {
+        } catch {
             console.error("Failed to parse follow-ups", rawResponse);
             suggestions = ["What are the top 5 records?", "How does this compare by category?", "Show this data over time."];
         }
 
         return NextResponse.json({ suggestions: suggestions.slice(0, 3) });
-    } catch (error: any) {
+    } catch (error: unknown) {
         if (process.env.NODE_ENV !== "production") {
             console.error("Suggest followups error:", error);
         }
         return NextResponse.json({
-            error: error.message || "Failed to suggest followups"
+            error: getErrorMessage(error) || "Failed to suggest followups"
         }, { status: 500 });
     }
 }

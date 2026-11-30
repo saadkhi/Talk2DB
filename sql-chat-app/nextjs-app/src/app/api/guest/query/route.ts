@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import { runDemoQuery } from "@/lib/demoData";
 
@@ -18,9 +19,9 @@ export async function POST(req: Request) {
 
         const { columns, rows } = runDemoQuery(sql);
         return NextResponse.json({ columns, rows, isDemo: true });
-    } catch (err: any) {
+    } catch (err: unknown) {
         return NextResponse.json(
-            { error: err.message || "Demo query failed" },
+            { error: getErrorMessage(err) || "Demo query failed" },
             { status: 422 }
         );
     }

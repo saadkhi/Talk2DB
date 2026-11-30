@@ -16,9 +16,12 @@
  * No database required — purely file processing.
  */
 
+import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
+import { PDFParse } from "pdf-parse";
 import { authOptions } from "@/lib/auth";
+import type { DataRow } from "@/lib/dataTypes";
 
 // pdf-parse and xlsx are Node.js-only — mark this route as server-only
 export const runtime = "nodejs";
@@ -45,7 +48,7 @@ export interface ParseResult {
     fileName: string;
     format: "csv" | "excel" | "pdf";
     columns: string[];
-    rows: Record<string, any>[];
+    rows: DataRow[];
     totalRows: number;
     stats: ColumnStat[];
     sheets?: string[];
@@ -53,7 +56,7 @@ export interface ParseResult {
 }
 
 // ── CSV parser (pure JS, no dep) ──────────────────────────────────────────────
-function parseCSV(text: string): { columns: string[]; rows: Record<string, any>[] } {
+function parseCSV(text: string): { columns: string[]; rows: DataRow[] } {
     const lines = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
     if (lines.length === 0) return { columns: [], rows: [] };
 
@@ -84,13 +87,13 @@ function parseCSV(text: string): { columns: string[]; rows: Record<string, any>[
     if (headerIdx >= lines.length) return { columns: [], rows: [] };
 
     const columns = parseLine(lines[headerIdx]).map((c, i) => c || `col_${i + 1}`);
-    const rows: Record<string, any>[] = [];
+    const rows: DataRow[] = [];
 
     for (let i = headerIdx + 1; i < lines.length; i++) {
         const line = lines[i].trim();
         if (!line) continue;
         const cells = parseLine(lines[i]);
-        const row: Record<string, any> = {};
+        const row: DataRow = {};
         columns.forEach((col, j) => {
             row[col] = cells[j] ?? "";
         });
@@ -101,7 +104,7 @@ function parseCSV(text: string): { columns: string[]; rows: Record<string, any>[
 }
 
 // ── Column statistics ─────────────────────────────────────────────────────────
-function computeStats(columns: string[], rows: Record<string, any>[]): ColumnStat[] {
+function computeStats(columns: string[], rows: DataRow[]): ColumnStat[] {
     return columns.map((col) => {
         const values = rows.map((r) => r[col]);
         const nonNull = values.filter((v) => v !== null && v !== undefined && v !== "");
@@ -204,16 +207,16 @@ export async function POST(req: Request) {
             const sheetName = formData.get("sheet") as string | null ?? sheetNames[0];
             const sheet = workbook.Sheets[sheetName] ?? workbook.Sheets[sheetNames[0]];
 
-            const rawRows: any[][] = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+            const rawRows: unknown[][] = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: "" });
             if (rawRows.length < 2) {
                 return NextResponse.json({ error: "Sheet appears to be empty or has no header row." }, { status: 400 });
             }
 
-            const headerRow = (rawRows[0] as any[]).map((c: any, i: number) =>
+            const headerRow = rawRows[0].map((c, i) =>
                 c !== null && c !== undefined && String(c).trim() !== "" ? String(c).trim() : `col_${i + 1}`
             );
-            const dataRows = rawRows.slice(1).map((r: any[]) => {
-                const row: Record<string, any> = {};
+            const dataRows = rawRows.slice(1).map((r) => {
+                const row: DataRow = {};
                 headerRow.forEach((col, j) => {
                     const v = r[j];
                     row[col] = v instanceof Date ? v.toISOString().slice(0, 10) : (v ?? "");
@@ -233,12 +236,9 @@ export async function POST(req: Request) {
 
         // ── PDF ────────────────────────────────────────────────────────────────
         if (ext === "pdf") {
-            // pdf-parse is a CJS module — import the whole module and call it directly
-            // eslint-disable-next-line @typescript-eslint/no-require-imports
-            const pdfParse: (buf: Buffer, opts?: any) => Promise<any> =
-                require("pdf-parse");
             const buffer = Buffer.from(await file.arrayBuffer());
-            const data = await pdfParse(buffer);
+            const parser = new PDFParse({ data: buffer });
+            const data = await parser.getText();
             const text = data.text ?? "";
 
             // Try to extract table-like data from PDF text
@@ -249,7 +249,7 @@ export async function POST(req: Request) {
             const tableLines = lines.filter((l: string) => /\s{2,}|\t/.test(l));
 
             let columns: string[] = [];
-            let rows: Record<string, any>[] = [];
+            let rows: DataRow[] = [];
 
             if (tableLines.length >= 2) {
                 // Use first table-like line as header
@@ -257,7 +257,7 @@ export async function POST(req: Request) {
                 columns = headerCells.map((c: string, i: number) => c || `col_${i + 1}`);
                 rows = tableLines.slice(1).map((line: string) => {
                     const cells = line.split(/\s{2,}|\t/).map((c: string) => c.trim());
-                    const row: Record<string, any> = {};
+                    const row: DataRow = {};
                     columns.forEach((col, j) => { row[col] = cells[j] ?? ""; });
                     return row;
                 });
@@ -270,7 +270,7 @@ export async function POST(req: Request) {
                 fileName, format: "pdf", columns, rows: rows.slice(0, 1000),
                 totalRows, stats,
                 text: text.slice(0, 8000), // first 8k chars for AI context
-                pdfMeta: { pages: data.numpages, info: data.info },
+                pdfMeta: { pages: data.total, info: data.info },
             });
         }
 
@@ -278,8 +278,8 @@ export async function POST(req: Request) {
             { error: `Unsupported file type ".${ext}". Please upload a CSV, Excel (.xlsx/.xls), or PDF file.` },
             { status: 400 }
         );
-    } catch (err: any) {
+    } catch (err: unknown) {
         console.error("[autoflow/parse]", err);
-        return NextResponse.json({ error: err.message || "Failed to parse file" }, { status: 500 });
+        return NextResponse.json({ error: getErrorMessage(err) || "Failed to parse file" }, { status: 500 });
     }
 }

@@ -1,4 +1,5 @@
 "use client";
+import { getErrorMessage } from "@/lib/errorUtils";
 import React, { useState, useEffect } from "react";
 import ChartRenderer from "@/components/data/ChartRenderer";
 import DataTable from "@/components/data/DataTable";
@@ -161,7 +162,7 @@ export default function DataVisualizerPage() {
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || "Visualization failed");
                 setResult(data);
-            } catch (e: any) { setError(e.message); }
+            } catch (e: unknown) { setError(getErrorMessage(e)); }
             finally { setLoading(false); }
         });
     };

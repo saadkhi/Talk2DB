@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
@@ -36,12 +37,12 @@ export async function POST(req: Request) {
         });
 
         return NextResponse.json({ id: saved.id, message: "Report saved" });
-    } catch (error: any) {
+    } catch (error: unknown) {
         if (process.env.NODE_ENV !== "production") {
             console.error("Save report error:", error);
         }
         return NextResponse.json(
-            { error: error.message || "Failed to save report" },
+            { error: getErrorMessage(error) || "Failed to save report" },
             { status: 500 }
         );
     }
@@ -76,12 +77,12 @@ export async function GET() {
         });
 
         return NextResponse.json(reports);
-    } catch (error: any) {
+    } catch (error: unknown) {
         if (process.env.NODE_ENV !== "production") {
             console.error("Fetch saved reports error:", error);
         }
         return NextResponse.json(
-            { error: error.message || "Failed to fetch saved reports" },
+            { error: getErrorMessage(error) || "Failed to fetch saved reports" },
             { status: 500 }
         );
     }

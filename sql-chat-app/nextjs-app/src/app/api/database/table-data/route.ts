@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
@@ -38,7 +39,7 @@ export async function GET(req: Request) {
             [limit, offset]
         );
 
-        const columns = dataResult.fields.map((f: any) => f.name);
+        const columns = dataResult.fields.map((f) => f.name);
         const rows    = dataResult.rows;
 
         return NextResponse.json({
@@ -46,12 +47,12 @@ export async function GET(req: Request) {
             totalPages: Math.max(1, Math.ceil(totalRows / limit)),
             columns, rows,
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         if (process.env.NODE_ENV !== "production") {
             console.error("Table data fetch error:", error);
         }
         return NextResponse.json(
-            { error: error.message || "Failed to fetch table data" },
+            { error: getErrorMessage(error) || "Failed to fetch table data" },
             { status: 500 }
         );
     }

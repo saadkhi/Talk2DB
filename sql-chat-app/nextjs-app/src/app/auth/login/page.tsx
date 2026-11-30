@@ -168,7 +168,7 @@ export default function LoginPage() {
                     </form>
 
                     <div className={styles.switchLink}>
-                        Don't have an account?
+                        Don&apos;t have an account?
                         <Link href="/auth/register" className={styles.link}>Register</Link>
                     </div>
 

@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
@@ -130,7 +131,7 @@ async function buildGuardrail(
                  LIMIT 50`
             );
 
-            const actualValues = result.rows.map((r: any) => String(r.val));
+            const actualValues = result.rows.map((r) => String(r.val));
             const suggestions = fuzzyMatch(value, actualValues);
 
             // Only emit a hint if the queried value isn't in the actual values
@@ -248,15 +249,15 @@ export async function POST(req: Request) {
                 guardrail,
                 results // Array of { columns, rows } for script mode
             });
-        } catch (dbError: any) {
-            return NextResponse.json({ error: dbError.message, sql: safeSql }, { status: 422 });
+        } catch (dbError: unknown) {
+            return NextResponse.json({ error: getErrorMessage(dbError), sql: safeSql }, { status: 422 });
         }
-    } catch (error: any) {
+    } catch (error: unknown) {
         if (process.env.NODE_ENV !== "production") {
             console.error("Query run error:", error);
         }
         return NextResponse.json({
-            error: error.message || "Query execution failed"
+            error: getErrorMessage(error) || "Query execution failed"
         }, { status: 500 });
     }
 }

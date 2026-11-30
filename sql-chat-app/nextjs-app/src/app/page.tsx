@@ -176,7 +176,6 @@ export default function LandingPage() {
 
     // Typewriter effect for the active demo prompt
     useEffect(() => {
-        setDemoTyped("");
         const text = DEMO_QUERIES[activeDemo].prompt;
         let i = 0;
         const t = setInterval(() => {
@@ -291,7 +290,7 @@ export default function LandingPage() {
                             <svg width="14" height="14" fill="white" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0" stroke="white" strokeWidth="1.5" fill="none" /></svg>
                         </div>
                         <p style={{ fontSize: "14px", color: "#D1D5DB", margin: 0, fontStyle: "italic" }}>
-                            "{demoTyped}<span style={{ borderRight: "2px solid #6366f1", marginLeft: "1px", animation: "blink 1s step-end infinite" }} />"
+                            &quot;{demoTyped}<span style={{ borderRight: "2px solid #6366f1", marginLeft: "1px", animation: "blink 1s step-end infinite" }} />&quot;
                         </p>
                     </div>
 

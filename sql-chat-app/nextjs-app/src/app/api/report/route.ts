@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
@@ -60,9 +61,9 @@ export async function POST(req: Request) {
             const schema = await getSchema(user.dbConnectionString);
             schemaContext = schema.tables
                 .map(
-                    (t: any) =>
+                    (t) =>
                         `Table: ${t.name}\nColumns: ${t.columns
-                            .map((c: any) => `${c.name} (${c.type})`)
+                            .map((c) => `${c.name} (${c.type})`)
                             .join(", ")}`
                 )
                 .join("\n\n");
@@ -139,10 +140,10 @@ export async function POST(req: Request) {
             rows,
             chartConfig,
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         if (process.env.NODE_ENV !== 'production') {
             console.error("Report data compiler API error:", error);
         }
-        return NextResponse.json({ error: error.message || "Failed compiled report datasets" }, { status: 500 });
+        return NextResponse.json({ error: getErrorMessage(error) || "Failed compiled report datasets" }, { status: 500 });
     }
 }

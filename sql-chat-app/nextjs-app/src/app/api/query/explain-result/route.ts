@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
@@ -38,12 +39,12 @@ Keep it extremely concise (1-3 sentences max). Do not explain the SQL syntax, ju
         const explanation = await callLLM(systemPrompt, userMessage);
 
         return NextResponse.json({ explanation });
-    } catch (error: any) {
+    } catch (error: unknown) {
         if (process.env.NODE_ENV !== "production") {
             console.error("Explain result error:", error);
         }
         return NextResponse.json({
-            error: error.message || "Failed to explain results"
+            error: getErrorMessage(error) || "Failed to explain results"
         }, { status: 500 });
     }
 }

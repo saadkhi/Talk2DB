@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
@@ -23,7 +24,7 @@ async function getDbUserId(session: Session | null): Promise<string | null> {
     if (!session?.user) return null;
 
     // Try the id from the JWT first
-    const tokenId = (session.user as any).id as string | undefined;
+    const tokenId = session.user.id;
     if (tokenId) {
         // Confirm the row actually exists (guards against stale tokens)
         const exists = await prisma.user.findUnique({
@@ -80,8 +81,8 @@ export async function POST(req: Request) {
         let connectionString: string;
         try {
             connectionString = sanitizeConnectionString(raw);
-        } catch (e: any) {
-            return NextResponse.json({ error: e.message }, { status: 400 });
+        } catch (e: unknown) {
+            return NextResponse.json({ error: getErrorMessage(e) }, { status: 400 });
         }
 
         // ── Test the connection ────────────────────────────────────────────
@@ -93,7 +94,7 @@ export async function POST(req: Request) {
             });
             await testPool.query("SELECT 1");
             await testPool.end();
-        } catch (e: any) {
+        } catch (e: unknown) {
             if (process.env.NODE_ENV !== "production") {
                 console.error("DB test connection failed:", e);
             }
@@ -172,7 +173,7 @@ export async function POST(req: Request) {
                 ORDER BY table_name
                 LIMIT 20
             `);
-            tableNames = tablesRes.rows.map((r: any) => r.table_name as string);
+            tableNames = tablesRes.rows.map((r) => r.table_name as string);
             tableCount = tableNames.length;
             // Check if there are more than 20
             const countRes = await previewPool.query(`
@@ -192,12 +193,12 @@ export async function POST(req: Request) {
             tableCount,
             tableNames,
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         if (process.env.NODE_ENV !== "production") {
             console.error("Database connection endpoint error:", error);
         }
         return NextResponse.json(
-            { error: error.message || "Failed to verify database connection" },
+            { error: getErrorMessage(error) || "Failed to verify database connection" },
             { status: 500 }
         );
     }
@@ -226,12 +227,12 @@ export async function DELETE() {
         });
 
         return NextResponse.json({ success: true, message: "Database disconnected" });
-    } catch (error: any) {
+    } catch (error: unknown) {
         if (process.env.NODE_ENV !== "production") {
             console.error("Database disconnect error:", error);
         }
         return NextResponse.json(
-            { error: error.message || "Failed to disconnect database" },
+            { error: getErrorMessage(error) || "Failed to disconnect database" },
             { status: 500 }
         );
     }

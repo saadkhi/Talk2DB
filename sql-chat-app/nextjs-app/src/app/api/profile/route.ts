@@ -1,8 +1,21 @@
+import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { getUserDbPool } from "@/lib/dbConnection";
 import { resolveUserWithDb } from "@/lib/resolveUser";
+
+interface ColumnProfileStats {
+    nullCount: number;
+    nullPct: number;
+    distinctCount: number;
+    min?: number | null;
+    max?: number | null;
+    avg?: number | null;
+    min_date?: Date | string | null;
+    max_date?: Date | string | null;
+    topValues?: { value: string; count: number }[];
+}
 
 export async function POST(req: Request) {
     try {
@@ -37,7 +50,7 @@ export async function POST(req: Request) {
         );
 
         const columns = await Promise.all(
-            colsResult.rows.map(async (col: any) => {
+            colsResult.rows.map(async (col) => {
                 const { column_name, data_type } = col;
 
                 // Null checks
@@ -53,7 +66,7 @@ export async function POST(req: Request) {
                 );
                 const distinctCount = parseInt(distinctResult.rows[0].distinct_count);
 
-                let stats: any = { nullCount, nullPct, distinctCount };
+                let stats: ColumnProfileStats = { nullCount, nullPct, distinctCount };
                 const anomalies: string[] = [];
 
                 // Analyze specific data types
@@ -102,7 +115,7 @@ export async function POST(req: Request) {
                GROUP BY "${column_name}" 
                ORDER BY count DESC LIMIT 5`
                         );
-                        stats.topValues = topResult.rows.map((r: any) => ({
+                        stats.topValues = topResult.rows.map((r) => ({
                             value: String(r.value),
                             count: parseInt(r.count),
                         }));
@@ -156,10 +169,10 @@ export async function POST(req: Request) {
             totalRows,
             columns,
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         if (process.env.NODE_ENV !== 'production') {
             console.error("Table Profiler compilation error:", error);
         }
-        return NextResponse.json({ error: error.message || "Failed compiler data profiles" }, { status: 500 });
+        return NextResponse.json({ error: getErrorMessage(error) || "Failed compiler data profiles" }, { status: 500 });
     }
 }

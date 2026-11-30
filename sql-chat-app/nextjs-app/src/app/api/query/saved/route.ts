@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
@@ -20,8 +21,8 @@ export async function GET() {
         });
 
         return NextResponse.json(queries);
-    } catch (e: any) {
-        return NextResponse.json({ error: e.message || "Failed to load saved queries" }, { status: 500 });
+    } catch (e: unknown) {
+        return NextResponse.json({ error: getErrorMessage(e) || "Failed to load saved queries" }, { status: 500 });
     }
 }
 
@@ -45,7 +46,7 @@ export async function POST(req: Request) {
         });
 
         return NextResponse.json(savedQuery);
-    } catch (e: any) {
-        return NextResponse.json({ error: e.message || "Failed to save query" }, { status: 500 });
+    } catch (e: unknown) {
+        return NextResponse.json({ error: getErrorMessage(e) || "Failed to save query" }, { status: 500 });
     }
 }

@@ -9,11 +9,10 @@ interface SQLHighlighterProps {
 const SQLHighlighter: React.FC<SQLHighlighterProps> = ({ sql }) => {
     const highlightSQL = (text: string) => {
         const keywords = /\b(SELECT|FROM|WHERE|JOIN|LEFT|RIGHT|INNER|ON|GROUP|BY|ORDER|LIMIT|OFFSET|INSERT|INTO|UPDATE|SET|DELETE|CREATE|TABLE|DROP|ALTER|AND|OR|NOT|IN|NULL|AS|IS|DISTINCT|COUNT|SUM|AVG|MIN|MAX|HAVING|EXISTS|UNION|ALL|CASE|WHEN|THEN|ELSE|END|WITH|DESC|ASC)\b/gi;
-        const tables = /\b([a-zA-Z_][a-zA-Z0-9_]*)\b(?=\s*\.|\s*\(|\s+AS\s+|$|\s+JOIN\s+|\s+FROM\s+)/gi; // Simplified attempt
         const strings = /'[^']*'|"[^"]*"/g;
         const numbers = /\b\d+\b/g;
 
-        let parts: { type: string; value: string }[] = [];
+        const parts: { type: string; value: string }[] = [];
         let lastIndex = 0;
 
         // This is a naive implementation, but fits the "lightweight client-side" requirement

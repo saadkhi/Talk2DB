@@ -6,6 +6,7 @@
  * Regenerates OTP and resends verification email.
  * Rate-limited to once per 60 seconds per email.
  */
+import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import prisma from "@/lib/prisma";
@@ -52,12 +53,12 @@ export async function POST(req: Request) {
         await sendVerificationEmail(email, user.name ?? null, otp);
 
         return NextResponse.json({ success: true });
-    } catch (err: any) {
+    } catch (err: unknown) {
         console.error("[resend-code]", err);
-        const msg: string = err?.message ?? "";
+        const msg: string = getErrorMessage(err) ?? "";
         if (msg.includes("does not exist in the current database")) {
             return NextResponse.json({ error: "Database is being updated. Please try again in a moment." }, { status: 503 });
         }
-        return NextResponse.json({ error: err.message || "Failed to resend code. Please try again." }, { status: 500 });
+        return NextResponse.json({ error: getErrorMessage(err) || "Failed to resend code. Please try again." }, { status: 500 });
     }
 }

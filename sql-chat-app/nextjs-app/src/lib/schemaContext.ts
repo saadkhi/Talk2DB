@@ -7,6 +7,7 @@
  * Used by both /api/query and /api/chat routes.
  */
 
+import { getErrorMessage } from "@/lib/errorUtils";
 import { executeQuery } from "./dbConnection";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -50,7 +51,7 @@ export async function getEnrichedSchema(encryptedUrl: string): Promise<SchemaInf
              WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
              ORDER BY table_name`
         );
-        const tableNames: string[] = tablesResult.rows.map((r: any) => r.table_name);
+        const tableNames: string[] = tablesResult.rows.map((r) => r.table_name);
 
         // 2. Get ALL foreign key relationships in one query
         const fkResult = await executeQuery(
@@ -73,7 +74,7 @@ export async function getEnrichedSchema(encryptedUrl: string): Promise<SchemaInf
              ORDER BY from_table, from_column`
         );
 
-        const relationships: RelationshipInfo[] = fkResult.rows.map((r: any) => ({
+        const relationships: RelationshipInfo[] = fkResult.rows.map((r) => ({
             constraintName: r.constraint_name,
             fromTable:   r.from_table,
             fromColumn:  r.from_column,
@@ -165,7 +166,7 @@ export async function getEnrichedSchema(encryptedUrl: string): Promise<SchemaInf
                                  ORDER BY 1 LIMIT 6`
                             );
                             const vals = sampleResult.rows
-                                .map((r: any) => String(r[col.name] ?? "").slice(0, 30))
+                                .map((r) => String(r[col.name] ?? "").slice(0, 30))
                                 .filter(Boolean);
                             if (vals.length > 0 && vals.length <= 6) {
                                 col.sampleValues = vals;
@@ -179,8 +180,8 @@ export async function getEnrichedSchema(encryptedUrl: string): Promise<SchemaInf
         );
 
         return { tables, relationships };
-    } catch (err: any) {
-        console.error("[schemaContext] introspection error:", err.message);
+    } catch (err: unknown) {
+        console.error("[schemaContext] introspection error:", getErrorMessage(err));
         return { tables: [], relationships: [] };
     }
 }

@@ -1,4 +1,5 @@
 "use client";
+import { getErrorMessage } from "@/lib/errorUtils";
 import React, { useState, useEffect, useCallback } from "react";
 import GuestBanner from "@/components/guest/GuestBanner";
 import { usePageState } from "@/context/PageStateContext";
@@ -35,7 +36,7 @@ export default function DataProfilerPage() {
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || "Profiling failed");
                 setProfile(data);
-            } catch (e: any) { setProfileErr(e.message); }
+            } catch (e: unknown) { setProfileErr(getErrorMessage(e)); }
             finally { setProfiling(false); }
         });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -45,10 +46,8 @@ export default function DataProfilerPage() {
         if (!sessionReady) return;
         if (loaded && !isGuest) return; // authenticated user already has real table list
         const endpoint = isGuest ? "/api/guest/schema" : "/api/schema";
-        setLoadingTables(true);
-        set({ loaded: false });
         fetch(endpoint).then(r => r.json()).then(data => {
-            const names = (data.tables || []).map((t: any) => t.name);
+            const names = (data.tables || []).map((t: { name: string }) => t.name);
             setTables(names);
             set({ loaded: true });
             if (names.length && !profile) {
@@ -92,7 +91,7 @@ export default function DataProfilerPage() {
             {/* States */}
             {loadingTables && <div style={{ display: "flex", alignItems: "center", gap: "10px", justifyContent: "center", padding: "60px 0", color: "#6B7280", fontSize: "13px" }}><div style={{ width: "18px", height: "18px", border: "2px solid rgba(99,102,241,0.2)", borderTop: "2px solid #6366f1", borderRadius: "50%", animation: "spin 0.7s linear infinite" }} />Loading tables…</div>}
             {headerErr && <div style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)", borderRadius: "12px", padding: "12px 16px", fontSize: "12px", color: "#f87171" }}>⚠ {headerErr}</div>}
-            {profiling && <div style={{ display: "flex", alignItems: "center", gap: "10px", justifyContent: "center", padding: "60px 0", color: "#6B7280", fontSize: "13px" }}><div style={{ width: "18px", height: "18px", border: "2px solid rgba(99,102,241,0.2)", borderTop: "2px solid #6366f1", borderRadius: "50%", animation: "spin 0.7s linear infinite" }} />Running analysis on "{selected}"…</div>}
+            {profiling && <div style={{ display: "flex", alignItems: "center", gap: "10px", justifyContent: "center", padding: "60px 0", color: "#6B7280", fontSize: "13px" }}><div style={{ width: "18px", height: "18px", border: "2px solid rgba(99,102,241,0.2)", borderTop: "2px solid #6366f1", borderRadius: "50%", animation: "spin 0.7s linear infinite" }} />Running analysis on &quot;{selected}&quot;…</div>}
             {profileErr && <div style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)", borderRadius: "12px", padding: "12px 16px", fontSize: "12px", color: "#f87171" }}>⚠ {profileErr}</div>}
 
             {profile && !profiling && (

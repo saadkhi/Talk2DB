@@ -22,8 +22,6 @@ export default function SchemaExplorerPage() {
         if (!sessionReady) return; // wait for session to resolve
         if (loaded && !isGuest) return; // auth user already has real schema cached
         const endpoint = isGuest ? "/api/guest/schema" : "/api/schema";
-        setLoading(true);
-        set({ loaded: false });
         fetch(endpoint).then(r => r.json()).then(data => {
             if (data.error) throw new Error(data.error);
             const t = data.tables || [];

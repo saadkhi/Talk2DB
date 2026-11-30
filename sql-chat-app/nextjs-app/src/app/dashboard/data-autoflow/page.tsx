@@ -1,6 +1,7 @@
 "use client";
+import { getErrorMessage } from "@/lib/errorUtils";
+import type { DataRow } from "@/lib/dataTypes";
 import React, { useState, useRef, useCallback, useEffect } from "react";
-import Link from "next/link";
 import { useDatabase } from "@/context/DatabaseContext";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -19,7 +20,7 @@ interface ParsedDataset {
     fileName: string;
     format: "csv" | "excel" | "pdf";
     columns: string[];
-    rows: Record<string, any>[];
+    rows: DataRow[];
     totalRows: number;
     stats: ColumnStat[];
     sheets?: string[];
@@ -31,7 +32,15 @@ interface CompareResult {
         totalA: number; totalB: number; exactMatches: number; fuzzyMatches: number;
         totalMatches: number; onlyInA: number; onlyInB: number; conflicts: number; matchRate: number;
     };
-    matches: any[]; onlyInA: any[]; onlyInB: any[]; conflicts: any[];
+    matches: Array<{
+        keyA: string;
+        keyB: string;
+        score: number;
+        matchType: "exact" | "fuzzy";
+        diffs: Array<{ column: string; valueA: unknown; valueB: unknown }>;
+    }>;
+    onlyInA: DataRow[]; onlyInB: DataRow[];
+    conflicts: Array<{ keyA: string; column: string; valueA: unknown; valueB: unknown; score: number }>;
     meta: { fileNameA: string; fileNameB: string; matchColumn: string; sharedCols: string[]; fuzzyThreshold: number };
 }
 
@@ -280,15 +289,15 @@ function CompareTab({ datasetA, datasetB, onLoadB, loadingB, dbConnected, dbTabl
     const [err, setErr] = useState<string | null>(null);
     const [activeResultTab, setActiveResultTab] = useState<"summary" | "matches" | "conflicts" | "onlyA" | "onlyB">("summary");
 
-    useEffect(() => {
-        if (datasetA?.columns.length) setMatchColumn(datasetA.columns[0]);
-    }, [datasetA]);
+    const selectedMatchColumn = datasetA?.columns.includes(matchColumn)
+        ? matchColumn
+        : datasetA?.columns[0] ?? "";
 
     const runCompare = async () => {
         if (!datasetA) return;
         setRunning(true); setErr(null); setResult(null);
         try {
-            const body: any = { mode, datasetA: { ...datasetA, rows: datasetA.rows }, matchColumn, fuzzyThreshold };
+            const body: Record<string, unknown> = { mode, datasetA: { ...datasetA, rows: datasetA.rows }, matchColumn: selectedMatchColumn, fuzzyThreshold };
             if (mode === "file-file") {
                 if (!datasetB) throw new Error("Upload Dataset B first");
                 body.datasetB = datasetB;
@@ -301,7 +310,7 @@ function CompareTab({ datasetA, datasetB, onLoadB, loadingB, dbConnected, dbTabl
             if (!res.ok) throw new Error(data.error || "Compare failed");
             setResult(data);
             setActiveResultTab("summary");
-        } catch (e: any) { setErr(e.message); }
+        } catch (e: unknown) { setErr(getErrorMessage(e)); }
         finally { setRunning(false); }
     };
 
@@ -362,7 +371,7 @@ function CompareTab({ datasetA, datasetB, onLoadB, loadingB, dbConnected, dbTabl
                     <div style={{ ...card, padding: "18px 20px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px" }}>
                         <div>
                             <label style={{ ...label, display: "block", marginBottom: "6px" }}>Match Key Column (Dataset A)</label>
-                            <select value={matchColumn} onChange={e => setMatchColumn(e.target.value)}
+                            <select value={selectedMatchColumn} onChange={e => setMatchColumn(e.target.value)}
                                 style={{ background: "var(--bg-base)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "8px", color: "var(--text-primary)", padding: "8px 12px", fontSize: "12px", width: "100%", outline: "none" }}>
                                 {datasetA.columns.map(c => <option key={c} value={c}>{c}</option>)}
                             </select>
@@ -394,7 +403,7 @@ function CompareTab({ datasetA, datasetB, onLoadB, loadingB, dbConnected, dbTabl
 function CompareResults({ result, activeTab, setActiveTab }: {
     result: CompareResult;
     activeTab: string;
-    setActiveTab: (t: any) => void;
+    setActiveTab: (t: "summary" | "matches" | "conflicts" | "onlyA" | "onlyB") => void;
 }) {
     const s = result.summary;
 
@@ -411,7 +420,7 @@ function CompareResults({ result, activeTab, setActiveTab }: {
             {/* Tab bar */}
             <div style={{ display: "flex", gap: "6px", borderBottom: "1px solid rgba(255,255,255,0.06)", paddingBottom: "10px", flexWrap: "wrap" }}>
                 {RESULT_TABS.map(t => (
-                    <button key={t.id} onClick={() => setActiveTab(t.id)} style={{
+                    <button key={t.id} onClick={() => setActiveTab(t.id as "summary" | "matches" | "conflicts" | "onlyA" | "onlyB")} style={{
                         padding: "6px 14px", borderRadius: "8px", fontSize: "12px", fontWeight: 600, cursor: "pointer",
                         background: activeTab === t.id ? `${ACCENT}18` : "transparent",
                         border: `1px solid ${activeTab === t.id ? ACCENT + "44" : "transparent"}`,
@@ -464,7 +473,7 @@ function CompareResults({ result, activeTab, setActiveTab }: {
             {activeTab === "conflicts" && (
                 result.conflicts.length === 0
                     ? <div style={{ ...card, padding: "28px", textAlign: "center" }}><p style={{ color: "#34d399", margin: 0, fontWeight: 700 }}>✓ No conflicts found — all matched values are identical.</p></div>
-                    : <RowTable rows={result.conflicts.map((c: any) => ({ "Key A": c.keyA, "Column": c.column, "Value A": String(c.valueA ?? ""), "Value B": String(c.valueB ?? ""), "Score": `${c.score}%` }))} accentCol="Column" />
+                    : <RowTable rows={result.conflicts.map(c => ({ "Key A": c.keyA, "Column": c.column, "Value A": String(c.valueA ?? ""), "Value B": String(c.valueB ?? ""), "Score": `${c.score}%` }))} accentCol="Column" />
             )}
 
             {/* Only in A */}
@@ -484,7 +493,7 @@ function CompareResults({ result, activeTab, setActiveTab }: {
     );
 }
 
-function RowTable({ rows, accentCol }: { rows: Record<string, any>[]; accentCol?: string }) {
+ function RowTable({ rows, accentCol }: { rows: DataRow[]; accentCol?: string }) {
     const cols = Object.keys(rows[0] ?? {}).slice(0, 8);
     const [page, setPage] = useState(0);
     const PAGE = 20;
@@ -557,7 +566,7 @@ function InsightsTab({ dataset }: { dataset: ParsedDataset | null }) {
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || "AI analysis failed");
             setInsights(data.insights);
-        } catch (e: any) { setErr(e.message); }
+        } catch (e: unknown) { setErr(getErrorMessage(e)); }
         finally { setLoading(false); }
     };
 
@@ -680,7 +689,7 @@ export default function DataAutoFlowPage() {
     useEffect(() => {
         if (!dbConnected) return;
         fetch("/api/schema").then(r => r.ok ? r.json() : null).then(d => {
-            if (d?.tables) setDbTables(d.tables.map((t: any) => t.name));
+            if (d?.tables) setDbTables(d.tables.map((t: { name: string }) => t.name));
         }).catch(() => {});
     }, [dbConnected]);
 
@@ -701,8 +710,8 @@ export default function DataAutoFlowPage() {
             if (!res.ok) throw new Error(data.error || "Parse failed");
             setDataset(data);
             if (slot === "A") setActiveTab("profile");
-        } catch (e: any) {
-            setError(e.message);
+        } catch (e: unknown) {
+            setError(getErrorMessage(e));
         } finally {
             setLoading(false);
         }

@@ -40,7 +40,7 @@ export default function GuestDbBanner() {
                 </p>
                 <p style={{ fontSize: "12px", color: "#6B7280", lineHeight: 1.6, margin: 0, maxWidth: "300px" }}>
                     Connect your own database after creating a free account.
-                    You're currently exploring with a demo dataset.
+                    You&apos;re currently exploring with a demo dataset.
                 </p>
             </div>
 

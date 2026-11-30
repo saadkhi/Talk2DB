@@ -29,11 +29,13 @@
  * }
  */
 
+import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { resolveUserWithDb } from "@/lib/resolveUser";
 import { executeQuery } from "@/lib/dbConnection";
+import type { DataRow } from "@/lib/dataTypes";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -65,17 +67,17 @@ interface MatchRow {
     keyB: string;
     score: number;
     matchType: "exact" | "fuzzy";
-    rowA: Record<string, any>;
-    rowB: Record<string, any>;
-    diffs: { column: string; valueA: any; valueB: any }[];
+    rowA: DataRow;
+    rowB: DataRow;
+    diffs: { column: string; valueA: unknown; valueB: unknown }[];
 }
 
 interface ConflictRow {
     keyA: string;
     keyB: string;
     column: string;
-    valueA: any;
-    valueB: any;
+    valueA: unknown;
+    valueB: unknown;
     score: number;
 }
 
@@ -106,7 +108,7 @@ export async function POST(req: Request) {
     }
 
     // ── Resolve dataset B ──────────────────────────────────────────────────────
-    let rowsB: Record<string, any>[] = [];
+    let rowsB: DataRow[] = [];
     let colsB: string[] = [];
     let fileNameB = "";
 
@@ -127,8 +129,8 @@ export async function POST(req: Request) {
             rowsB = result.rows;
             colsB = Object.keys(rowsB[0] ?? {});
             fileNameB = `DB: ${dbTable}`;
-        } catch (err: any) {
-            return NextResponse.json({ error: `Failed to query DB table: ${err.message}` }, { status: 400 });
+        } catch (err: unknown) {
+            return NextResponse.json({ error: `Failed to query DB table: ${getErrorMessage(err)}` }, { status: 400 });
         }
     } else {
         if (!rawDatasetB?.rows?.length) {
@@ -139,7 +141,7 @@ export async function POST(req: Request) {
         fileNameB = rawDatasetB.fileName ?? "Dataset B";
     }
 
-    const rowsA: Record<string, any>[] = datasetA.rows;
+    const rowsA: DataRow[] = datasetA.rows;
     const colsA: string[] = datasetA.columns ?? Object.keys(rowsA[0] ?? {});
     const keyColB = matchColumnB ?? matchColumn;
 
@@ -153,7 +155,7 @@ export async function POST(req: Request) {
     }
 
     // ── Build index for B ──────────────────────────────────────────────────────
-    const indexB = new Map<string, Record<string, any>[]>();
+    const indexB = new Map<string, DataRow[]>();
     for (const row of rowsB) {
         const key = String(row[keyColB] ?? "").toLowerCase().trim();
         if (!indexB.has(key)) indexB.set(key, []);
@@ -162,7 +164,7 @@ export async function POST(req: Request) {
 
     const matches: MatchRow[] = [];
     const matchedBKeys = new Set<string>();
-    const onlyInA: Record<string, any>[] = [];
+    const onlyInA: DataRow[] = [];
 
     for (const rowA of rowsA) {
         const keyA = String(rowA[matchColumn] ?? "").toLowerCase().trim();
@@ -191,7 +193,7 @@ export async function POST(req: Request) {
         // 2. Fuzzy match — scan all B keys
         let bestScore = 0;
         let bestKey = "";
-        let bestRow: Record<string, any> | null = null;
+        let bestRow: DataRow | null = null;
 
         for (const [bKey, bRows] of indexB.entries()) {
             const score = fuzzyScore(keyA, bKey);

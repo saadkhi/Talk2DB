@@ -15,7 +15,7 @@ export async function GET() {
         if (!adminEmail) {
             return NextResponse.json({ error: "Not found" }, { status: 404 });
         }
-        if (!session?.user || (session.user as any).email !== adminEmail) {
+        if (!session?.user || session.user.email !== adminEmail) {
             return NextResponse.json({ error: "Forbidden" }, { status: 403 });
         }
     } else {
@@ -24,7 +24,7 @@ export async function GET() {
         }
     }
 
-    const tokenId = (session.user as any).id;
+    const tokenId = session.user.id;
     const email = session.user.email;
 
     // Look up by both methods — check connections separately

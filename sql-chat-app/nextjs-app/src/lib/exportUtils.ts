@@ -7,6 +7,8 @@
  * exportJSON  — Pretty-printed JSON
  */
 
+import type { DataRow } from "@/lib/dataTypes";
+
 // ── helpers ───────────────────────────────────────────────────────────────────
 
 function triggerDownload(blob: Blob, filename: string) {
@@ -37,10 +39,10 @@ function escapeXML(v: unknown): string {
 
 // ── CSV export ────────────────────────────────────────────────────────────────
 
-export function exportCSV(columns: string[], rows: unknown[], filename = "data.csv") {
+export function exportCSV(columns: string[], rows: DataRow[], filename = "data.csv") {
     const lines = [
         columns.map(escapeCSV).join(","),
-        ...rows.map((r: any) => columns.map((c) => escapeCSV(r[c])).join(",")),
+        ...rows.map((r) => columns.map((c) => escapeCSV(r[c])).join(",")),
     ];
     // UTF-8 BOM so Excel auto-detects encoding
     const csv = "\uFEFF" + lines.join("\r\n");
@@ -72,7 +74,7 @@ export function exportJSON(rows: unknown[], filename = "data.json") {
 // Numbers are written as numeric cells; everything else as inline-string cells.
 
 /** Build a minimal XLSX binary using the Zip/OOXML structure */
-export async function exportExcel(columns: string[], rows: unknown[], filename = "data.xlsx") {
+export async function exportExcel(columns: string[], rows: DataRow[], filename = "data.xlsx") {
     // -- cell helpers --
     const col2letter = (n: number): string => {
         let s = "";
@@ -97,7 +99,7 @@ export async function exportExcel(columns: string[], rows: unknown[], filename =
     xmlRows.push(`<row r="1">${headerCells}</row>`);
 
     // Data rows
-    rows.forEach((r: any, ri) => {
+    rows.forEach((r, ri) => {
         const rowNum = ri + 2;
         const cells = columns.map((col, ci) => {
             const val = r[col];

@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
@@ -43,17 +44,17 @@ export async function POST(req: Request) {
 
             const cleanJson = raw.replace(/```json|```/gi, "").trim();
             narrative = JSON.parse(cleanJson);
-        } catch (e: any) {
+        } catch (e: unknown) {
             if (process.env.NODE_ENV !== "production") {
                 console.warn("Fell back to standard narrative template due to LLM error:", e);
             }
         }
 
         return NextResponse.json(narrative);
-    } catch (error: any) {
+    } catch (error: unknown) {
         if (process.env.NODE_ENV !== "production") {
             console.error("Report Narrative compilation API error:", error);
         }
-        return NextResponse.json({ error: error.message || "Failed compiled report content" }, { status: 500 });
+        return NextResponse.json({ error: getErrorMessage(error) || "Failed compiled report content" }, { status: 500 });
     }
 }

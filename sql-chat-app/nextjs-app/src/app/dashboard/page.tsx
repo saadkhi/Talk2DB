@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useDatabase } from "@/context/DatabaseContext";
 import ConnectDBModal from "@/components/dashboard/ConnectDBModal";
+import type { TableInfo } from "@/context/PageStateContext";
 
 /* ─────────────────────────── types ─────────────────────────── */
 interface Conversation {
@@ -26,7 +27,7 @@ interface DashboardItem {
     title: string;
     sql: string;
     type: string;
-    config: any;
+    config: unknown;
     createdAt: string;
 }
 
@@ -362,7 +363,7 @@ export default function DashboardHome() {
     // live DB stats
     const [dbTableCount, setDbTableCount]       = useState<number | null>(null);
     const [dbTotalRows, setDbTotalRows]         = useState<number | null>(null);
-    const [schemaTablesForHome, setSchemaTablesForHome] = useState<any[]>([]);
+    const [schemaTablesForHome, setSchemaTablesForHome] = useState<TableInfo[]>([]);
 
     useEffect(() => {
         Promise.all([
@@ -380,7 +381,7 @@ export default function DashboardHome() {
             if (d?.tables) {
                 setDbTableCount(d.tables.length);
                 setSchemaTablesForHome(d.tables);
-                setDbTotalRows((d.tables as any[]).reduce((sum: number, t: any) => sum + (t.rowCount ?? 0), 0));
+                setDbTotalRows(d.tables.reduce((sum: number, t: TableInfo) => sum + (t.rowCount ?? 0), 0));
             }
         }).catch(() => {});
     }, []);
@@ -433,7 +434,7 @@ export default function DashboardHome() {
                                     <svg width="13" height="13" fill="none" stroke="white" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0" /></svg>
                                 </div>
                                 <div style={{ background: "rgba(255,255,255,0.05)", borderRadius: "12px", borderTopLeftRadius: "4px", padding: "10px 14px", fontSize: "12px", color: "#D1D5DB", lineHeight: 1.55, maxWidth: "280px" }}>
-                                    How many sales were made last month and what's the total revenue?
+                                    How many sales were made last month and what&apos;s the total revenue?
                                 </div>
                             </div>
                         </div>
@@ -448,8 +449,8 @@ export default function DashboardHome() {
                                 {"  "}<span style={{ color: "#22d3ee" }}>SUM(revenue)</span>{" "}as total_revenue{"\n"}
                                 <span style={{ color: "#818cf8" }}>FROM</span>{" "}sales{"\n"}
                                 <span style={{ color: "#818cf8" }}>WHERE</span>{" "}created_at {">="}  {"\n"}
-                                {"  "}DATE_TRUNC(<span style={{ color: "#a3e635" }}>'month'</span>,{"\n"}
-                                {"  "}CURRENT_DATE - INTERVAL <span style={{ color: "#a3e635" }}>'1 month'</span>);
+                                {"  "}DATE_TRUNC(<span style={{ color: "#a3e635" }}>&apos;month&apos;</span>,{"\n"}
+                                {"  "}CURRENT_DATE - INTERVAL <span style={{ color: "#a3e635" }}>&apos;1 month&apos;</span>);
                             </pre>
                         </div>
                         <div style={{ padding: "14px 16px" }}>
@@ -638,7 +639,7 @@ export default function DashboardHome() {
                             </div>
                             <div style={{ padding: "8px 0" }}>
                                 {/* We already have table info in dbTableCount, but need actual table rows. Re-use the schema data. */}
-                                {schemaTablesForHome.slice(0, 5).map((t: any, i: number) => (
+                                {schemaTablesForHome.slice(0, 5).map((t, i) => (
                                     <Link key={t.name} href="/dashboard/database-browser" style={{ textDecoration: "none" }}>
                                         <div style={{ display: "flex", alignItems: "center", gap: "12px", padding: "9px 20px", borderBottom: i < Math.min(schemaTablesForHome.length, 5) - 1 ? "1px solid rgba(255,255,255,0.04)" : "none", transition: "background 0.15s" }}
                                             onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = "rgba(255,255,255,0.02)"}

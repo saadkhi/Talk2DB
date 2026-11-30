@@ -1,3 +1,4 @@
+import { getErrorCode, getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import prisma from "@/lib/prisma";
@@ -9,19 +10,20 @@ function generateOTP(): string {
 }
 
 /** Map Prisma/DB error codes to friendly messages */
-function getFriendlyError(err: any): string {
-    const msg: string = err?.message ?? "";
+function getFriendlyError(err: unknown): string {
+    const msg = getErrorMessage(err);
+    const code = getErrorCode(err);
 
     // Prisma unique constraint violation (email already exists)
-    if (err?.code === "P2002") return "Email already registered.";
+    if (code === "P2002") return "Email already registered.";
 
     // Column not found — migration not applied
-    if (msg.includes("does not exist in the current database") || msg.includes("column") || err?.code === "P2022") {
+    if (msg.includes("does not exist in the current database") || msg.includes("column") || code === "P2022") {
         return "Database schema is being updated. Please try again in a moment.";
     }
 
     // Connection / timeout
-    if (msg.includes("connect") || msg.includes("timeout") || err?.code === "P1001" || err?.code === "P1008") {
+    if (msg.includes("connect") || msg.includes("timeout") || code === "P1001" || code === "P1008") {
         return "Cannot reach the database. Please try again.";
     }
 
@@ -107,9 +109,9 @@ export async function POST(req: Request) {
         let emailSent = true;
         try {
             await sendVerificationEmail(email, name ?? null, otp);
-        } catch (emailErr: any) {
+        } catch (emailErr: unknown) {
             emailSent = false;
-            console.error("[register] Email delivery failed:", emailErr.message);
+            console.error("[register] Email delivery failed:", getErrorMessage(emailErr));
         }
 
         return NextResponse.json({
@@ -122,7 +124,7 @@ export async function POST(req: Request) {
                 emailWarning: "We couldn't send the verification email right now. You can request a new code on the next page.",
             }),
         });
-    } catch (err: any) {
+    } catch (err: unknown) {
         if (process.env.NODE_ENV !== "production") {
             console.error("[register] Error:", err);
         }

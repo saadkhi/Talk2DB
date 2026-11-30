@@ -1,4 +1,5 @@
 "use client";
+import { getErrorMessage } from "@/lib/errorUtils";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 
@@ -42,8 +43,6 @@ export default function SavedQueriesPage() {
     const [activeTab, setActiveTab] = useState<"queries" | "reports">("queries");
 
     const fetchData = async () => {
-        setLoading(true);
-        setError(null);
         try {
             const [reportsRes, queriesRes] = await Promise.all([
                 fetch("/api/report/save"),
@@ -58,14 +57,17 @@ export default function SavedQueriesPage() {
 
             setReports(reportsData);
             setQueries(queriesData);
-        } catch (e: any) {
-            setError(e.message);
+        } catch (e: unknown) {
+            setError(getErrorMessage(e));
         } finally {
             setLoading(false);
         }
     };
 
-    useEffect(() => { fetchData(); }, []);
+    useEffect(() => {
+        const timer = window.setTimeout(() => { void fetchData(); }, 0);
+        return () => window.clearTimeout(timer);
+    }, []);
 
     const handleDelete = async (id: string, type: "report" | "query") => {
         if (!confirm(`Are you sure you want to delete this ${type}?`)) return;
@@ -79,8 +81,8 @@ export default function SavedQueriesPage() {
             } else {
                 setQueries(prev => prev.filter(q => q.id !== id));
             }
-        } catch (e: any) {
-            alert(e.message || "Delete failed");
+        } catch (e: unknown) {
+            alert(getErrorMessage(e) || "Delete failed");
         } finally {
             setDeletingId(null);
         }
@@ -176,7 +178,7 @@ export default function SavedQueriesPage() {
                         </svg>
                     </div>
                     <h3 style={{ fontSize: "15px", fontWeight: 700, color: "var(--text-primary)", margin: "0 0 6px" }}>No saved reports yet</h3>
-                    <p style={{ fontSize: "12px", color: "#6B7280", margin: "0 0 18px" }}>Build a report and click "Save Report" to see it here.</p>
+                    <p style={{ fontSize: "12px", color: "#6B7280", margin: "0 0 18px" }}>Build a report and click &quot;Save Report&quot; to see it here.</p>
                     <Link href="/dashboard/report-builder" style={{ fontSize: "12px", fontWeight: 600, color: "#818cf8", textDecoration: "none" }}>
                         Go to Report Builder →
                     </Link>
@@ -191,7 +193,7 @@ export default function SavedQueriesPage() {
                         </svg>
                     </div>
                     <h3 style={{ fontSize: "15px", fontWeight: 700, color: "var(--text-primary)", margin: "0 0 6px" }}>No saved queries yet</h3>
-                    <p style={{ fontSize: "12px", color: "#6B7280", margin: "0 0 18px" }}>Run a query in Query Studio and click "Save Query" to see it here.</p>
+                    <p style={{ fontSize: "12px", color: "#6B7280", margin: "0 0 18px" }}>Run a query in Query Studio and click &quot;Save Query&quot; to see it here.</p>
                     <Link href="/dashboard/query-studio" style={{ fontSize: "12px", fontWeight: 600, color: "#818cf8", textDecoration: "none" }}>
                         Go to Query Studio →
                     </Link>

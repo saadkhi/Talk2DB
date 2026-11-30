@@ -20,13 +20,14 @@
  */
 
 import React, { createContext, useContext, useCallback, useRef, useState } from "react";
+import type { DataRow } from "@/lib/dataTypes";
 
 export interface HistoryEntry {
     id: number;
     prompt: string;
     sql: string;
     columns: string[];
-    rows: any[];
+    rows: DataRow[];
     rowCount: number;
     execTimeMs: number;
     status: "success" | "error";

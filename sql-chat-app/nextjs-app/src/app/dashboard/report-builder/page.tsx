@@ -1,4 +1,5 @@
 "use client";
+import { getErrorMessage } from "@/lib/errorUtils";
 import React, { useState, useEffect } from "react";
 import ChartRenderer from "@/components/data/ChartRenderer";
 import DataTable from "@/components/data/DataTable";
@@ -67,8 +68,8 @@ export default function ReportBuilderPage() {
                 const narrativeResult = await narrativeRes.json();
                 if (!narrativeRes.ok) throw new Error(narrativeResult.error || "Failed to compile narrative");
                 setNarrative(narrativeResult);
-            } catch (err: any) {
-                setError(err.message || "Failed to compile report.");
+            } catch (err: unknown) {
+                setError(getErrorMessage(err) || "Failed to compile report.");
             } finally {
                 setLoading(false); setNarrativeLoading(false);
             }
@@ -91,8 +92,8 @@ export default function ReportBuilderPage() {
             const result = await res.json();
             if (!res.ok) throw new Error(result.error || "Save failed");
             setSavedId(result.id);
-        } catch (err: any) {
-            setSaveError(err.message || "Failed to save report.");
+        } catch (err: unknown) {
+            setSaveError(getErrorMessage(err) || "Failed to save report.");
         } finally {
             setSaving(false);
         }

@@ -1,4 +1,4 @@
-import { Pool, Client } from "pg";
+import { Pool, Client, type QueryResult, type QueryResultRow } from "pg";
 import { decrypt } from "./encryption";
 import crypto from "crypto";
 
@@ -24,11 +24,7 @@ export async function getUserDbPool(encryptedConnectionString: string): Promise<
     if (poolCache.has(key)) {
         const existing = poolCache.get(key)!;
         // If the pool was drained/ended, recreate it
-        if ((existing as any).totalCount !== undefined && (existing as any).totalCount === 0) {
-            poolCache.delete(key);
-        } else {
-            return existing;
-        }
+        return existing;
     }
 
     const connectionString = decrypt(encryptedConnectionString);
@@ -63,7 +59,7 @@ export async function getUserDbPool(encryptedConnectionString: string): Promise<
 export async function executeQuery(
     encryptedConnectionString: string,
     sql: string
-): Promise<{ columns: string[]; rows: any[] }> {
+): Promise<{ columns: string[]; rows: QueryResultRow[] }> {
     const connectionString = decrypt(encryptedConnectionString);
 
     if (isNeonUrl(connectionString)) {
@@ -95,14 +91,14 @@ export async function executeQuery(
 export async function executeMultiQuery(
     encryptedConnectionString: string,
     sql: string
-): Promise<{ columns: string[]; rows: any[] }[]> {
+): Promise<{ columns: string[]; rows: QueryResultRow[] }[]> {
     const connectionString = decrypt(encryptedConnectionString);
 
-    const toResultArray = (result: any) => {
+    const toResultArray = (result: QueryResult<QueryResultRow> | QueryResult<QueryResultRow>[]) => {
         if (Array.isArray(result)) {
-            return result.map((r: any) => ({ columns: r.fields.map((f: any) => f.name), rows: r.rows }));
+            return result.map((r) => ({ columns: r.fields.map((f) => f.name), rows: r.rows }));
         } else {
-            return [{ columns: result.fields.map((f: any) => f.name), rows: result.rows }];
+            return [{ columns: result.fields.map((f) => f.name), rows: result.rows }];
         }
     };
 

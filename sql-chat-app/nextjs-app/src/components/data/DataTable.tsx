@@ -1,10 +1,11 @@
 "use client";
 import React, { useState } from "react";
 import { exportCSV, exportJSON, exportExcel } from "@/lib/exportUtils";
+import type { DataRow } from "@/lib/dataTypes";
 
 interface DataTableProps {
     columns: string[];
-    rows: any[];
+    rows: DataRow[];
     pageSize?: number;
     /** Optional filename stem (without extension) used for all export formats */
     exportFilename?: string;

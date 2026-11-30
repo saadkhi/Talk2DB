@@ -13,13 +13,7 @@ const ContextPanel: React.FC<ContextPanelProps> = ({ isOpen, onToggle, history =
     const [schema, setSchema] = React.useState<{ name: string; columns: { name: string; type: string }[] }[]>([]);
     const [isLoading, setIsLoading] = React.useState(false);
 
-    React.useEffect(() => {
-        if (isOpen) {
-            fetchSchema();
-        }
-    }, [isOpen]);
-
-    const fetchSchema = async () => {
+    const fetchSchema = React.useCallback(async () => {
         setIsLoading(true);
         try {
             const res = await fetch("/api/schema");
@@ -32,7 +26,13 @@ const ContextPanel: React.FC<ContextPanelProps> = ({ isOpen, onToggle, history =
         } finally {
             setIsLoading(false);
         }
-    };
+    }, []);
+
+    React.useEffect(() => {
+        if (!isOpen) return;
+        const timer = window.setTimeout(() => { void fetchSchema(); }, 0);
+        return () => window.clearTimeout(timer);
+    }, [fetchSchema, isOpen]);
 
     return (
         <aside className={`${styles.panel} ${!isOpen ? styles.panelCollapsed : ""}`}>

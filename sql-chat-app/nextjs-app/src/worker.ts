@@ -1,4 +1,5 @@
 import { Worker, Job } from "bullmq";
+import { createDecipheriv, scryptSync } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { Pool } from "pg";
 import { Resend } from "resend";
@@ -64,12 +65,11 @@ const worker = new Worker(
             // Note: in a real app, you would import the decrypt function from @/lib/crypto.
             // Assuming it's base64 encoded JSON for this demo, or plain text if not actually encrypted.
             if (connectionString.includes("iv")) {
-                const crypto = require("crypto");
                 const ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || "default_encryption_key_32_chars_!!"; 
-                const keyBuffer = crypto.scryptSync(ENCRYPTION_KEY, "salt", 32);
+                const keyBuffer = scryptSync(ENCRYPTION_KEY, "salt", 32);
                 
                 const { iv, data, authTag } = JSON.parse(connectionString);
-                const decipher = crypto.createDecipheriv("aes-256-gcm", keyBuffer, Buffer.from(iv, "hex"));
+                const decipher = createDecipheriv("aes-256-gcm", keyBuffer, Buffer.from(iv, "hex"));
                 decipher.setAuthTag(Buffer.from(authTag, "hex"));
                 let decrypted = decipher.update(data, "hex", "utf8");
                 decrypted += decipher.final("utf8");
@@ -93,7 +93,7 @@ const worker = new Worker(
             const res = await pool.query(report.sql);
             resultRows = res.rows.slice(0, 50); // limit to 50 rows for the email
             await pool.end();
-        } catch (dbErr: any) {
+        } catch (dbErr: unknown) {
             throw new Error(`Database execution failed: ${dbErr.message}`);
         }
 
@@ -109,7 +109,7 @@ const worker = new Worker(
                     </tr>
                 </thead>
                 <tbody>
-                    ${resultRows.map((row: any) => `
+                    ${resultRows.map((row) => `
                         <tr>
                             ${Object.values(row).map(v => `<td>${v}</td>`).join("")}
                         </tr>
@@ -129,7 +129,7 @@ const worker = new Worker(
                 subject: `Scheduled Report: ${report.title}`,
                 html,
             });
-        } catch (emailErr: any) {
+        } catch (emailErr: unknown) {
             console.error("Failed to send email", emailErr);
             throw new Error(`Email sending failed: ${emailErr.message}`);
         }

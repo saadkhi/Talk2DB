@@ -20,16 +20,11 @@ function VerifyEmailInner() {
     const [success, setSuccess] = useState(false);
 
     // Resend cooldown
-    const [cooldown, setCooldown] = useState(0);
+    const [cooldown, setCooldown] = useState(60);
     const [resending, setResending] = useState(false);
     const [resendMsg, setResendMsg] = useState<string | null>(null);
 
     const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
-
-    // Start cooldown timer on mount (code was just sent)
-    useEffect(() => {
-        setCooldown(60);
-    }, []);
 
     useEffect(() => {
         if (cooldown <= 0) return;
@@ -129,9 +124,9 @@ function VerifyEmailInner() {
 
     // Auto-submit when all 6 digits filled
     useEffect(() => {
-        if (digits.every(d => d !== "")) {
-            handleSubmit();
-        }
+        if (!digits.every(d => d !== "")) return;
+        const timer = window.setTimeout(() => { void handleSubmit(); }, 0);
+        return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [digits]);
 
@@ -259,7 +254,7 @@ function VerifyEmailInner() {
 
                             {/* Resend */}
                             <div style={{ textAlign: "center", marginTop: "20px" }}>
-                                <p style={{ color: "#6B7280", fontSize: "13px", marginBottom: "8px" }}>Didn't receive the code?</p>
+                                <p style={{ color: "#6B7280", fontSize: "13px", marginBottom: "8px" }}>Didn&apos;t receive the code?</p>
                                 <button
                                     onClick={handleResend}
                                     disabled={cooldown > 0 || resending}

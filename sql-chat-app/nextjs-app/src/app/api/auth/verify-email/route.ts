@@ -6,6 +6,7 @@
  * Validates the 6-digit OTP, marks emailVerified, clears the code.
  * Returns { success: true } — the frontend then calls signIn() to get a session.
  */
+import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import prisma from "@/lib/prisma";
@@ -72,9 +73,9 @@ export async function POST(req: Request) {
         });
 
         return NextResponse.json({ success: true });
-    } catch (err: any) {
+    } catch (err: unknown) {
         console.error("[verify-email]", err);
-        const msg: string = err?.message ?? "";
+        const msg: string = getErrorMessage(err) ?? "";
         if (msg.includes("does not exist in the current database")) {
             return NextResponse.json({ error: "Database is being updated. Please try again in a moment." }, { status: 503 });
         }

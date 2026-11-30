@@ -8,11 +8,16 @@ export type UserWithDb = {
     name: string | null;
     dbConnectionString: string | null;
     dbDialect: string | null;
-    connections: any[];
+    connections: Array<{
+        id: string;
+        isDefault: boolean;
+        dbConnectionString: string;
+        dbDialect: string;
+    }>;
 };
 
 export async function resolveUserWithDb(session: Session, connectionId?: string | null): Promise<UserWithDb | null> {
-    const tokenId = (session.user as any)?.id as string | undefined;
+    const tokenId = session.user?.id;
     const email   = session.user?.email ?? null;
 
     if (!tokenId && !email) return null;
@@ -43,11 +48,11 @@ export async function resolveUserWithDb(session: Session, connectionId?: string 
     }
 
     if (finalConnectionId) {
-        activeConn = user.connections.find((c: any) => c.id === finalConnectionId);
+        activeConn = user.connections.find((c) => c.id === finalConnectionId);
     } 
     
     if (!activeConn && user.connections.length > 0) {
-        activeConn = user.connections.find((c: any) => c.isDefault) || user.connections[0];
+        activeConn = user.connections.find((c) => c.isDefault) || user.connections[0];
     }
 
     return {

@@ -1,5 +1,6 @@
 "use client";
 
+import { getErrorMessage } from "@/lib/errorUtils";
 import React, { useState } from 'react';
 import { signIn } from 'next-auth/react';
 import Image from 'next/image';
@@ -60,8 +61,8 @@ const AuthPage: React.FC<AuthPageProps> = ({ onBack }) => {
                     });
                 }
             }
-        } catch (err: any) {
-            setError(err.message || 'An unexpected error occurred.');
+        } catch (err: unknown) {
+            setError(getErrorMessage(err) || 'An unexpected error occurred.');
         } finally {
             setLoading(false);
         }

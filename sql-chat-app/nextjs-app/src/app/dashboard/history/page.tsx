@@ -1,4 +1,5 @@
 "use client";
+import { getErrorMessage } from "@/lib/errorUtils";
 import React, { useEffect, useState } from "react";
 
 interface Message {
@@ -42,15 +43,13 @@ export default function HistoryPage() {
     const [search, setSearch] = useState("");
 
     const fetchConversations = async () => {
-        setLoading(true);
-        setError(null);
         try {
             const res = await fetch("/api/conversations");
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || "Failed to fetch history");
             setConversations(data);
-        } catch (e: any) {
-            setError(e.message);
+        } catch (e: unknown) {
+            setError(getErrorMessage(e));
         } finally {
             setLoading(false);
         }
@@ -71,8 +70,8 @@ export default function HistoryPage() {
                 prev.map(c => c.id === id ? { ...c, messages: data.messages } : c)
             );
             setExpanded(id);
-        } catch (e: any) {
-            setError(e.message);
+        } catch (e: unknown) {
+            setError(getErrorMessage(e));
         } finally {
             setLoadingMsgs(null);
         }
@@ -85,14 +84,17 @@ export default function HistoryPage() {
             if (!res.ok) { const d = await res.json(); throw new Error(d.error); }
             setConversations(prev => prev.filter(c => c.id !== id));
             if (expanded === id) setExpanded(null);
-        } catch (e: any) {
-            setError(e.message);
+        } catch (e: unknown) {
+            setError(getErrorMessage(e));
         } finally {
             setDeleting(null);
         }
     };
 
-    useEffect(() => { fetchConversations(); }, []);
+    useEffect(() => {
+        const timer = window.setTimeout(() => { void fetchConversations(); }, 0);
+        return () => window.clearTimeout(timer);
+    }, []);
 
     const filtered = conversations.filter(c =>
         c.title.toLowerCase().includes(search.toLowerCase())

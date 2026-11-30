@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
@@ -13,7 +14,7 @@ export async function DELETE(
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
-        const userId = (session.user as any).id;
+        const userId = session.user.id;
         const { id } = await params;
 
         // Verify ownership before deleting
@@ -24,12 +25,12 @@ export async function DELETE(
 
         await prisma.savedReport.delete({ where: { id } });
         return NextResponse.json({ message: "Report deleted" });
-    } catch (error: any) {
+    } catch (error: unknown) {
         if (process.env.NODE_ENV !== "production") {
             console.error("Delete saved report error:", error);
         }
         return NextResponse.json(
-            { error: error.message || "Failed to delete report" },
+            { error: getErrorMessage(error) || "Failed to delete report" },
             { status: 500 }
         );
     }

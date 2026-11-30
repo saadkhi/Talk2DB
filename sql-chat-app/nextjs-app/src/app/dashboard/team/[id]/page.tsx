@@ -32,7 +32,7 @@ const badge = (role: string): React.CSSProperties => ({
 function StatBox({ value, label, color }: { value: number | string; label: string; color: string }) {
     return (
         <div style={{ textAlign: "center", padding: "16px 20px", background: "#0a0c18", borderRadius: "10px", border: "1px solid rgba(255,255,255,0.06)" }}>
-            <p style={{ fontSize: "26px", fontWeight: 800, color: "var(--text-primary)", margin: "0 0 2px", letterSpacing: "-0.04em" }}>{value}</p>
+            <p style={{ fontSize: "26px", fontWeight: 800, color, margin: "0 0 2px", letterSpacing: "-0.04em" }}>{value}</p>
             <p style={{ fontSize: "10px", color: "#4B5563", margin: 0, textTransform: "uppercase", letterSpacing: "0.08em" }}>{label}</p>
         </div>
     );

@@ -1,4 +1,5 @@
 "use client";
+import { getErrorMessage } from "@/lib/errorUtils";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -36,8 +37,8 @@ export default function NewTeamPage() {
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || "Failed to create team");
             router.push(`/dashboard/team/${data.id}`);
-        } catch (err: any) {
-            setError(err.message);
+        } catch (err: unknown) {
+            setError(getErrorMessage(err));
         } finally {
             setLoading(false);
         }

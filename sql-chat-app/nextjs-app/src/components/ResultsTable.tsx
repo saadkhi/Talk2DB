@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
+import type { DataRow } from "@/lib/dataTypes";
 
 interface ResultsTableProps {
-    data: any[];
+    data: DataRow[];
 }
 
 const ResultsTable: React.FC<ResultsTableProps> = ({ data }) => {
@@ -18,6 +19,7 @@ const ResultsTable: React.FC<ResultsTableProps> = ({ data }) => {
     }
 
     const headers = Object.keys(data[0]);
+    const isNumericValue = (value: unknown) => value !== null && value !== "" && Number.isFinite(Number(value));
     const displayData = showAll ? data : data.slice(0, 50);
 
     return (
@@ -36,7 +38,7 @@ const ResultsTable: React.FC<ResultsTableProps> = ({ data }) => {
                             {headers.map((header) => (
                                 <th key={header} style={{
                                     padding: "10px 12px",
-                                    textAlign: isNaN(data[0][header]) ? "left" : "right",
+                                    textAlign: isNumericValue(data[0][header]) ? "right" : "left",
                                     textTransform: "uppercase",
                                     fontSize: "11px",
                                     color: "var(--text-secondary)",
@@ -60,9 +62,9 @@ const ResultsTable: React.FC<ResultsTableProps> = ({ data }) => {
                                 {headers.map((header) => (
                                     <td key={header} style={{
                                         padding: "8px 12px",
-                                        textAlign: isNaN(row[header]) ? "left" : "right",
-                                        color: isNaN(row[header]) ? "var(--text-primary)" : "var(--sql-number)",
-                                        fontFamily: isNaN(row[header]) ? "var(--font-main)" : "var(--font-mono)",
+                                        textAlign: isNumericValue(row[header]) ? "right" : "left",
+                                        color: isNumericValue(row[header]) ? "var(--sql-number)" : "var(--text-primary)",
+                                        fontFamily: isNumericValue(row[header]) ? "var(--font-mono)" : "var(--font-main)",
                                         borderBottom: i === displayData.length - 1 ? "none" : "1px solid var(--border)"
                                     }}>
                                         {row[header]?.toString() || "NULL"}

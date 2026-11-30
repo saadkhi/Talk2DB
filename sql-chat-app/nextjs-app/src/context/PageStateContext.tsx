@@ -11,6 +11,7 @@
  */
 
 import React, { createContext, useContext, useState, useCallback } from "react";
+import type { DataRow } from "@/lib/dataTypes";
 
 // ─── Per-page state shapes ────────────────────────────────────────────────────
 
@@ -36,8 +37,8 @@ export interface QueryStudioState {
     generatedSql: string;
     editedSql: string;
     columns: string[];
-    rows: any[];
-    results?: { columns: string[], rows: any[] }[];
+    rows: DataRow[];
+    results?: { columns: string[], rows: DataRow[] }[];
     hasResult: boolean;
     rowError: string | null;
     genError: string | null;
@@ -47,7 +48,7 @@ export interface QueryStudioState {
 export interface VisualizerResult {
     chartType: "bar" | "line" | "pie" | "area";
     xKey: string; yKeys: string[]; title: string;
-    sql: string; columns: string[]; data: any[];
+    sql: string; columns: string[]; data: DataRow[];
 }
 export interface VisualizerState {
     prompt: string;
@@ -64,7 +65,7 @@ export interface SchemaExplorerState {
 }
 
 export interface ReportData {
-    sql: string; columns: string[]; rows: any[];
+    sql: string; columns: string[]; rows: DataRow[];
     chartConfig: {
         chartType: "bar" | "line" | "pie" | "area" | "scatter";
         xKey: string; yKeys: string[]; title: string;
@@ -84,7 +85,7 @@ export interface ReportBuilderState {
 
 export interface TableData {
     table: string; totalRows: number; page: number; limit: number;
-    totalPages: number; columns: string[]; rows: any[];
+    totalPages: number; columns: string[]; rows: DataRow[];
 }
 export interface DatabaseBrowserState {
     tables: TableInfo[];

@@ -1,6 +1,7 @@
 "use client";
+import { getErrorMessage } from "@/lib/errorUtils";
 import React, { useState, useEffect } from "react";
-import { useSession, signOut } from "next-auth/react";
+import { signOut } from "next-auth/react";
 import { useDatabase } from "@/context/DatabaseContext";
 import ConnectDBModal from "@/components/dashboard/ConnectDBModal";
 
@@ -31,8 +32,15 @@ function SaveBtn({ loading, saved, label: lbl }: { loading: boolean; saved: bool
     );
 }
 
+function ErrBox({ msg }: { msg: string }) {
+    return (
+        <div style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.18)", borderRadius: "8px", padding: "10px 14px", fontSize: "12px", color: "#f87171", marginBottom: "14px" }}>
+            ⚠ {msg}
+        </div>
+    );
+}
+
 export default function SettingsPage() {
-    const { data: session } = useSession();
     const { dbConnected, dbDialect, setShowConnectModal, showConnectModal, disconnectDatabase } = useDatabase();
 
     // Profile
@@ -72,7 +80,7 @@ export default function SettingsPage() {
             if (!res.ok) throw new Error(data.error || "Update failed");
             setProfileSaved(true);
             setTimeout(() => setProfileSaved(false), 2500);
-        } catch (e: any) { setProfileErr(e.message); }
+        } catch (e: unknown) { setProfileErr(getErrorMessage(e)); }
         finally { setProfileLoading(false); }
     };
 
@@ -90,20 +98,16 @@ export default function SettingsPage() {
             if (!res.ok) throw new Error(data.error || "Password change failed");
             setPwdSaved(true); setCurrentPwd(""); setNewPwd(""); setConfirmPwd("");
             setTimeout(() => setPwdSaved(false), 2500);
-        } catch (e: any) { setPwdErr(e.message); }
+        } catch (e: unknown) { setPwdErr(getErrorMessage(e)); }
         finally { setPwdLoading(false); }
     };
 
     const handleDisconnect = async () => {
         setDisconnecting(true); setDisconnectErr(null);
         try { await disconnectDatabase(); }
-        catch (e: any) { setDisconnectErr(e.message); }
+        catch (e: unknown) { setDisconnectErr(getErrorMessage(e)); }
         finally { setDisconnecting(false); }
     };
-
-    const ErrBox = ({ msg }: { msg: string }) => (
-        <div style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.18)", borderRadius: "8px", padding: "10px 14px", fontSize: "12px", color: "#f87171", marginBottom: "14px" }}>⚠ {msg}</div>
-    );
 
     return (
         <div style={{ maxWidth: "680px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "24px", width: "100%" }}>
@@ -143,7 +147,7 @@ export default function SettingsPage() {
             <div style={card}>
                 <div style={divider}>
                     <p style={sectionTitle}>Change Password</p>
-                    <p style={sectionSub}>Leave blank if you signed in via GitHub OAuth — passwords don't apply.</p>
+                    <p style={sectionSub}>Leave blank if you signed in via GitHub OAuth — passwords don&apos;t apply.</p>
                 </div>
                 <form onSubmit={handlePassword} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
                     {pwdErr && <ErrBox msg={pwdErr} />}

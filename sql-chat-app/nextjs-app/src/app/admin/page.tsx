@@ -1,4 +1,5 @@
 "use client";
+import { getErrorMessage } from "@/lib/errorUtils";
 import React, { useEffect, useState, useCallback } from "react";
 import { useSession, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
@@ -111,24 +112,30 @@ export default function AdminPage() {
     const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
 
     const fetchData = useCallback(async () => {
-        setLoading(true);
-        setError(null);
         try {
             const res = await fetch("/api/admin/stats");
             if (res.status === 403) { setError("forbidden"); setLoading(false); return; }
             if (!res.ok) throw new Error("Failed to fetch admin data");
             setData(await res.json());
             setLastRefresh(new Date());
-        } catch (e: any) {
-            setError(e.message);
+        } catch (e: unknown) {
+            setError(getErrorMessage(e));
         } finally {
             setLoading(false);
         }
     }, []);
 
+    const handleRetry = () => {
+        setLoading(true);
+        setError(null);
+        void fetchData();
+    };
+
     useEffect(() => {
         if (status === "unauthenticated") { router.push("/auth/login"); return; }
-        if (status === "authenticated") fetchData();
+        if (status !== "authenticated") return;
+        const timer = window.setTimeout(() => { void fetchData(); }, 0);
+        return () => window.clearTimeout(timer);
     }, [status, fetchData, router]);
 
     async function handleDelete(user: UserRow) {
@@ -143,22 +150,20 @@ export default function AdminPage() {
         }
     }
 
-    const email = (session?.user as any)?.email;
+    const email = session?.user?.email;
 
     /* ── Guard states ──── */
     if (status === "loading" || loading) return <LoadingScreen />;
     // Let the API be the single source of truth for admin access.
     // A 403 from the API sets error="forbidden" which shows ForbiddenScreen.
     if (error === "forbidden") return <ForbiddenScreen />;
-    if (error) return <ErrorScreen message={error} onRetry={fetchData} />;
+    if (error) return <ErrorScreen message={error} onRetry={handleRetry} />;
     if (!data) return null;
 
     const filtered = data.users.filter(u =>
         u.email.toLowerCase().includes(search.toLowerCase()) ||
         (u.name ?? "").toLowerCase().includes(search.toLowerCase())
     );
-
-    const c = containerStyle;
 
     return (
         <div style={{ minHeight: "100vh", background: "#080a12", color: "#fff" }}>
@@ -353,8 +358,6 @@ export default function AdminPage() {
 }
 
 /* ── Placeholder screens ─────────────────────────────────── */
-const containerStyle = {};
-
 function LoadingScreen() {
     return (
         <div style={{ minHeight: "100vh", background: "#080a12", display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: "16px" }}>

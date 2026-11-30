@@ -62,7 +62,7 @@ export async function POST(req: Request) {
         });
 
         return NextResponse.json(updated);
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error("Failed to update report schedule:", error);
         return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }

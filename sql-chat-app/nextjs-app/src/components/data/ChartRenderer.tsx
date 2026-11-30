@@ -1,5 +1,8 @@
 "use client";
 import React from "react";
+import type { DataRow } from "@/lib/dataTypes";
+import type { CurveType } from "recharts/types/shape/Curve";
+import type { PieLabelRenderProps } from "recharts/types/polar/Pie";
 import {
     BarChart, Bar, LineChart, Line, PieChart, Pie, Cell,
     AreaChart, Area, ScatterChart, Scatter, RadarChart, Radar, PolarGrid,
@@ -43,7 +46,7 @@ export type ChartType =
 
 export interface ChartRendererProps {
     chartType: ChartType | string;
-    data: any[];
+    data: DataRow[];
     xKey: string;
     yKeys: string[];
     title?: string;
@@ -59,9 +62,9 @@ const legendProps = { wrapperStyle: { color: "#9CA3AF", fontSize: "12px" } };
 const margin = { top: 4, right: 8, bottom: 4, left: 0 };
 
 /** Coerce numeric strings to numbers (pg driver quirk) */
-function coerce(data: any[], keys: string[]) {
+function coerce(data: DataRow[], keys: string[]): DataRow[] {
     return data.map(row => {
-        const p: any = { ...row };
+        const p: DataRow = { ...row };
         for (const k of keys) {
             const v = p[k];
             if (v !== null && v !== undefined && v !== "" && !isNaN(Number(v))) p[k] = Number(v);
@@ -122,7 +125,7 @@ export default function ChartRenderer({ chartType, data, xKey, yKeys, title }: C
             <CartesianGrid {...gridProps}/><XAxis dataKey={xKey} {...axisProps}/><YAxis {...axisProps}/>
             <Tooltip contentStyle={tooltipStyle}/><Legend {...legendProps}/>
             <Bar dataKey={y0} fill={COLORS[0]} radius={[4,4,0,0]}>
-                {d.map((row,i)=><Cell key={i} fill={(row[y0]??0)<0?"#ef4444":COLORS[0]}/>)}
+                {d.map((row,i)=><Cell key={i} fill={Number(row[y0]??0)<0?"#ef4444":COLORS[0]}/>)}
             </Bar>
         </BarChart>
     );
@@ -135,7 +138,7 @@ export default function ChartRenderer({ chartType, data, xKey, yKeys, title }: C
     );
 
     /* ── Line family ── */
-    const lineType: any =
+    const lineType: CurveType =
         chartType==="line-step"?"step":chartType==="line-step-after"?"stepAfter":
         chartType==="line-natural"?"natural":chartType==="line-basis"?"basis":
         chartType==="line-bump"?"bump":"monotone";
@@ -149,7 +152,7 @@ export default function ChartRenderer({ chartType, data, xKey, yKeys, title }: C
     );
 
     /* ── Area family ── */
-    const areaType: any = chartType==="area-step"?"step":"monotone";
+    const areaType: CurveType = chartType==="area-step"?"step":"monotone";
     if (chartType==="area"||chartType==="area-step") return wrap(
         <AreaChart data={d} margin={margin}>
             <CartesianGrid {...gridProps}/><XAxis dataKey={xKey} {...axisProps}/><YAxis {...axisProps}/>
@@ -183,9 +186,9 @@ export default function ChartRenderer({ chartType, data, xKey, yKeys, title }: C
     if (chartType==="pie"||chartType==="pie-multi") return wrap(
         <PieChart>
             <Pie data={d} dataKey={y0} nameKey={xKey} cx="50%" cy="50%" outerRadius={110}
-                label={({name,percent}:any)=>(percent??0)>0.03?`${name??""} (${((percent??0)*100).toFixed(0)}%)`:""}
+                label={({name,percent}: PieLabelRenderProps)=>(percent??0)>0.03?`${name??""} (${((percent??0)*100).toFixed(0)}%)`:""}
                 labelLine={{stroke:"#374151"}}>
-                {d.map((_:any,i:number)=><Cell key={i} fill={COLORS[i%COLORS.length]}/>)}
+                {d.map((_,i)=><Cell key={i} fill={COLORS[i%COLORS.length]}/>)}
             </Pie>
             <Tooltip contentStyle={tooltipStyle}/><Legend {...legendProps}/>
         </PieChart>
@@ -193,9 +196,9 @@ export default function ChartRenderer({ chartType, data, xKey, yKeys, title }: C
     if (chartType==="donut") return wrap(
         <PieChart>
             <Pie data={d} dataKey={y0} nameKey={xKey} cx="50%" cy="50%" innerRadius={65} outerRadius={110}
-                label={({name,percent}:any)=>(percent??0)>0.04?`${name??""} (${((percent??0)*100).toFixed(0)}%)`:""}
+                label={({name,percent}: PieLabelRenderProps)=>(percent??0)>0.04?`${name??""} (${((percent??0)*100).toFixed(0)}%)`:""}
                 labelLine={{stroke:"#374151"}}>
-                {d.map((_:any,i:number)=><Cell key={i} fill={COLORS[i%COLORS.length]}/>)}
+                {d.map((_,i)=><Cell key={i} fill={COLORS[i%COLORS.length]}/>)}
             </Pie>
             <Tooltip contentStyle={tooltipStyle}/><Legend {...legendProps}/>
         </PieChart>
@@ -203,7 +206,7 @@ export default function ChartRenderer({ chartType, data, xKey, yKeys, title }: C
     if (chartType==="donut-thin") return wrap(
         <PieChart>
             <Pie data={d} dataKey={y0} nameKey={xKey} cx="50%" cy="50%" innerRadius={85} outerRadius={110} paddingAngle={3}>
-                {d.map((_:any,i:number)=><Cell key={i} fill={COLORS[i%COLORS.length]}/>)}
+                {d.map((_,i)=><Cell key={i} fill={COLORS[i%COLORS.length]}/>)}
             </Pie>
             <Tooltip contentStyle={tooltipStyle}/><Legend {...legendProps}/>
         </PieChart>
@@ -211,14 +214,13 @@ export default function ChartRenderer({ chartType, data, xKey, yKeys, title }: C
 
     /* ── Scatter / Bubble ── */
     if (chartType==="scatter"||chartType==="bubble") {
-        const zKey = yKeys[1] ?? y0;
         return wrap(
             <ScatterChart margin={margin}>
                 <CartesianGrid {...gridProps}/><XAxis dataKey={xKey} type="number" name={xKey} {...axisProps}/><YAxis dataKey={y0} type="number" name={y0} {...axisProps}/>
                 <Tooltip contentStyle={tooltipStyle} cursor={{strokeDasharray:"3 3"}}/>
                 <Legend {...legendProps}/>
                 <Scatter name={y0} data={d.map(r=>({...r,[xKey]:Number(r[xKey])||0}))} fill={COLORS[0]}>
-                    {chartType==="bubble"&&d.map((_:any,i:number)=><Cell key={i} fill={COLORS[i%COLORS.length]}/>)}
+                    {chartType==="bubble"&&d.map((_,i)=><Cell key={i} fill={COLORS[i%COLORS.length]}/>)}
                 </Scatter>
             </ScatterChart>
         );
@@ -246,7 +248,7 @@ export default function ChartRenderer({ chartType, data, xKey, yKeys, title }: C
         <RadialBarChart cx="50%" cy="50%" innerRadius={30} outerRadius={130} barSize={14} data={d}>
             <PolarAngleAxis type="number" domain={[0,'auto']} tick={false}/>
             <RadialBar dataKey={y0} label={{position:"insideStart",fill:"#9CA3AF",fontSize:10}} background={{fill:"rgba(255,255,255,0.03)"}}>
-                {d.map((_:any,i:number)=><Cell key={i} fill={COLORS[i%COLORS.length]}/>)}
+                {d.map((_,i)=><Cell key={i} fill={COLORS[i%COLORS.length]}/>)}
             </RadialBar>
             <Tooltip contentStyle={tooltipStyle}/>
             <Legend {...legendProps}/>
@@ -259,7 +261,7 @@ export default function ChartRenderer({ chartType, data, xKey, yKeys, title }: C
             <Tooltip contentStyle={tooltipStyle}/>
             <Funnel dataKey={y0} data={d} isAnimationActive>
                 <LabelList position="center" fill="#fff" fontSize={11} dataKey={xKey}/>
-                {d.map((_:any,i:number)=><Cell key={i} fill={COLORS[i%COLORS.length]}/>)}
+                {d.map((_,i)=><Cell key={i} fill={COLORS[i%COLORS.length]}/>)}
             </Funnel>
         </FunnelChart>
     );
@@ -268,7 +270,7 @@ export default function ChartRenderer({ chartType, data, xKey, yKeys, title }: C
     if (chartType==="treemap") return wrap(
         <Treemap data={d} dataKey={y0} nameKey={xKey} aspectRatio={4/3}
             stroke="#0d0f1a"
-            content={(props: any) => {
+            content={(props) => {
                 const { x, y, width, height, name, value, index } = props;
                 return (
                     <g>
@@ -322,7 +324,7 @@ export default function ChartRenderer({ chartType, data, xKey, yKeys, title }: C
     /* ── Gauge (single radial arc) ── */
     if (chartType==="gauge") {
         const val = Number(d[0]?.[y0]??0);
-        const max = Math.max(...d.map((r:any)=>Number(r[y0]??0)))||100;
+        const max = Math.max(...d.map((r)=>Number(r[y0]??0)))||100;
         const pct = Math.min(val/max,1);
         const gaugeData = [{name:"value",value:Math.round(pct*100)},{name:"empty",value:100-Math.round(pct*100)}];
         return wrap(
@@ -343,9 +345,9 @@ export default function ChartRenderer({ chartType, data, xKey, yKeys, title }: C
             <Tooltip contentStyle={tooltipStyle}/>
             <Bar dataKey={y0} radius={[4,4,0,0]}>
                 {(()=>{
-                    const vals = d.map((r:any)=>Number(r[y0]??0));
+                    const vals = d.map((r)=>Number(r[y0]??0));
                     const mn=Math.min(...vals), mx=Math.max(...vals);
-                    return d.map((r:any,i:number)=>{
+                    return d.map((r,i)=>{
                         const t=(mx===mn)?0.5:(Number(r[y0]??0)-mn)/(mx-mn);
                         const h=Math.round(240-(t*240)); // blue→red
                         return <Cell key={i} fill={`hsl(${h},70%,55%)`}/>;

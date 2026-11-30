@@ -93,7 +93,7 @@ export async function requireTeamMember(
 export async function getTeamMember(
     session: Session | null,
     teamId: string
-): Promise<{ member: any; team: any; userId: string } | null> {
+): Promise<Awaited<ReturnType<typeof requireTeamMember>> | null> {
     try {
         return await requireTeamMember(session, teamId, "viewer");
     } catch {

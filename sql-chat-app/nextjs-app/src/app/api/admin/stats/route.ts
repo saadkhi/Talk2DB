@@ -9,7 +9,7 @@ function isAdmin(email: string | null | undefined) {
 
 export async function GET() {
     const session = await getServerSession(authOptions);
-    if (!session?.user || !isAdmin((session.user as any).email)) {
+    if (!session?.user || !isAdmin(session.user.email)) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

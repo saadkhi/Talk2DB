@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
@@ -41,9 +42,9 @@ export async function POST(req: Request) {
             const result = await executeQuery(user.dbConnectionString, explainQuery);
             // Result rows will usually contain a single column like 'QUERY PLAN' or multiple columns
             explainPlan = JSON.stringify(result.rows, null, 2);
-        } catch (e: any) {
+        } catch (e: unknown) {
             console.error("EXPLAIN failed:", e);
-            return NextResponse.json({ error: `Could not EXPLAIN query: ${e.message}` }, { status: 400 });
+            return NextResponse.json({ error: `Could not EXPLAIN query: ${getErrorMessage(e)}` }, { status: 400 });
         }
 
         const systemPrompt = `You are an expert Database Administrator.
@@ -56,12 +57,12 @@ Do not overwhelm the user with jargon. Keep it under 5 sentences.`;
         const summary = await callLLM(systemPrompt, userMessage);
 
         return NextResponse.json({ plan: explainPlan, summary });
-    } catch (error: any) {
+    } catch (error: unknown) {
         if (process.env.NODE_ENV !== "production") {
             console.error("Explain plan error:", error);
         }
         return NextResponse.json({
-            error: error.message || "Failed to explain query plan"
+            error: getErrorMessage(error) || "Failed to explain query plan"
         }, { status: 500 });
     }
 }

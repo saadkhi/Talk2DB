@@ -16,8 +16,10 @@
 // Lazy singleton — Queue is only instantiated when first accessed, not at
 // module evaluation time. This prevents build-time errors if the module is
 // accidentally imported in a Next.js bundle.
-let _queue: any = null;
-let _queueEvents: any = null;
+import type { Queue, QueueEvents } from "bullmq";
+
+let _queue: Queue | null = null;
+let _queueEvents: QueueEvents | null = null;
 
 function getConnection() {
     return {

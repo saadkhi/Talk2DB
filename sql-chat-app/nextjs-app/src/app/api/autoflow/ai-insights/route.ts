@@ -19,12 +19,27 @@
  * Returns: { insights: string }
  */
 
+import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { callLLM } from "@/lib/llm";
 import { resolveUserId } from "@/lib/resolveUser";
 import { rateLimit, getIdentifier, RATE_LIMITS } from "@/lib/rateLimit";
+import type { DataRow } from "@/lib/dataTypes";
+
+interface InsightColumnStat {
+    name: string;
+    type: string;
+    nullPct: number;
+    distinctCount: number;
+    min?: number;
+    max?: number;
+    avg?: number;
+    minDate?: string;
+    maxDate?: string;
+    sampleValues?: string[];
+}
 
 export const maxDuration = 120;
 
@@ -53,7 +68,7 @@ export async function POST(req: Request) {
     // Build compact stat summary for the prompt
     const statSummary = (stats ?? [])
         .slice(0, 30) // cap at 30 columns in prompt
-        .map((s: any) => {
+        .map((s: InsightColumnStat) => {
             let line = `  - ${s.name} [${s.type}]: ${s.nullPct}% nulls, ${s.distinctCount} distinct`;
             if (s.min !== undefined) line += `, range ${s.min}–${s.max}, avg ${Number(s.avg).toFixed(2)}`;
             if (s.minDate) line += `, dates ${s.minDate} → ${s.maxDate}`;
@@ -64,7 +79,7 @@ export async function POST(req: Request) {
 
     // Build sample rows table (up to 10)
     const sampleStr = (sampleRows ?? []).slice(0, 10)
-        .map((row: Record<string, any>, i: number) =>
+        .map((row: DataRow, i: number) =>
             `Row ${i + 1}: ${Object.entries(row)
                 .slice(0, 8)
                 .map(([k, v]) => `${k}=${JSON.stringify(v)}`)
@@ -103,7 +118,7 @@ ${question ? `USER QUESTION: ${question}` : "Please provide a complete data anal
             source: "autoflow",
         });
         return NextResponse.json({ insights });
-    } catch (err: any) {
-        return NextResponse.json({ error: err.message || "AI analysis failed" }, { status: 503 });
+    } catch (err: unknown) {
+        return NextResponse.json({ error: getErrorMessage(err) || "AI analysis failed" }, { status: 503 });
     }
 }
