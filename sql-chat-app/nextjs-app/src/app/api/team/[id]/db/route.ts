@@ -15,6 +15,7 @@ import { encrypt } from "@/lib/encryption";
 import { Pool } from "pg";
 import { formatDatabaseError } from "@/lib/errorFormatter";
 import { sanitizeConnectionString } from "@/lib/sanitizeConnectionString";
+import { needsReencryption, reencryptIfNeeded } from "@/lib/encryption";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -24,11 +25,21 @@ export async function GET(_req: Request, ctx: Ctx) {
     try {
         await requireTeamMember(session, id, "viewer");
 
-        const dbs = await prisma.teamDb.findMany({
+        const storedDbs = await prisma.teamDb.findMany({
             where: { teamId: id },
-            select: { id: true, name: true, dbDialect: true, createdAt: true },
+            select: { id: true, name: true, dbDialect: true, createdAt: true, dbConnectionString: true },
             orderBy: { createdAt: "asc" },
         });
+        const dbs = await Promise.all(storedDbs.map(async (db) => {
+            if (needsReencryption(db.dbConnectionString)) {
+                const updatedSecret = reencryptIfNeeded(db.dbConnectionString);
+                await prisma.teamDb.updateMany({
+                    where: { id: db.id, teamId: id, dbConnectionString: db.dbConnectionString },
+                    data: { dbConnectionString: updatedSecret },
+                });
+            }
+            return { id: db.id, name: db.name, dbDialect: db.dbDialect, createdAt: db.createdAt };
+        }));
         return NextResponse.json(dbs);
     } catch (e) {
         if (e instanceof TeamAuthError) return NextResponse.json({ error: e.message }, { status: e.statusCode });

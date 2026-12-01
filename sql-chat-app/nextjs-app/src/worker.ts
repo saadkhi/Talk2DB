@@ -1,11 +1,13 @@
 import { Worker, Job } from "bullmq";
-import { createDecipheriv, scryptSync } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
-import { Pool } from "pg";
 import { Resend } from "resend";
 import dotenv from "dotenv";
 import fs from "fs";
 import path from "path";
+import { executeQuery } from "./lib/dbConnection";
+import { getErrorMessage } from "./lib/errorUtils";
+import { isSQLSafe } from "./lib/sqlSafety";
+import { needsReencryption, reencryptIfNeeded } from "./lib/encryption";
 
 // Load .env
 const envPath = path.resolve(__dirname, "../../.env");
@@ -17,6 +19,15 @@ if (fs.existsSync(envPath)) {
 
 const prisma = new PrismaClient();
 const resend = new Resend(process.env.RESEND_API_KEY || "re_dummy_key");
+
+function escapeHtml(value: unknown): string {
+    return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/\"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
 
 const connection = {
     host: process.env.REDIS_HOST || "localhost",
@@ -56,62 +67,52 @@ const worker = new Worker(
         }
 
         const activeConn = dbConns.find(c => c.isDefault) || dbConns[0];
+
+        if (needsReencryption(activeConn.dbConnectionString)) {
+            const updatedSecret = reencryptIfNeeded(activeConn.dbConnectionString);
+            await prisma.dbConnection.updateMany({
+                where: {
+                    id: activeConn.id,
+                    userId: report.userId,
+                    dbConnectionString: activeConn.dbConnectionString,
+                },
+                data: { dbConnectionString: updatedSecret },
+            });
+        }
         
-        // Decrypt the connection string (we'll just use a mock decrypt or basic if not fully encrypted in this minimal setup, 
-        // but since encrypt/decrypt uses crypto, we need the decrypt function. 
-        // For simplicity, we'll assume the string can be used directly or we pull decrypt from lib)
-        let connectionString = activeConn.dbConnectionString;
-        try {
-            // Note: in a real app, you would import the decrypt function from @/lib/crypto.
-            // Assuming it's base64 encoded JSON for this demo, or plain text if not actually encrypted.
-            if (connectionString.includes("iv")) {
-                const ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || "default_encryption_key_32_chars_!!"; 
-                const keyBuffer = scryptSync(ENCRYPTION_KEY, "salt", 32);
-                
-                const { iv, data, authTag } = JSON.parse(connectionString);
-                const decipher = createDecipheriv("aes-256-gcm", keyBuffer, Buffer.from(iv, "hex"));
-                decipher.setAuthTag(Buffer.from(authTag, "hex"));
-                let decrypted = decipher.update(data, "hex", "utf8");
-                decrypted += decipher.final("utf8");
-                connectionString = decrypted;
-            }
-        } catch (err) {
-            console.error("Decryption failed, assuming plain text", err);
+        const reportSql = report.sql.trim().replace(/;\s*$/, "");
+        if (!isSQLSafe(reportSql)) {
+            throw new Error("Scheduled report query failed the read-only SQL safety check.");
         }
 
         console.log(`Executing SQL for report: ${report.title}`);
 
-        let resultRows = [];
+        // Wrap the saved query to cap work and returned rows. executeQuery
+        // decrypts the stored secret and runs SQL in a read-only transaction.
+        const boundedSql = `SELECT * FROM (${reportSql}) AS talk2db_report LIMIT 50`;
+        let resultRows;
         try {
-            // Basic PG pool execution
-            const pool = new Pool({
-                connectionString,
-                ssl: { rejectUnauthorized: false },
-                connectionTimeoutMillis: 10000,
-            });
-
-            const res = await pool.query(report.sql);
-            resultRows = res.rows.slice(0, 50); // limit to 50 rows for the email
-            await pool.end();
+            const result = await executeQuery(activeConn.dbConnectionString, boundedSql);
+            resultRows = result.rows;
         } catch (dbErr: unknown) {
-            throw new Error(`Database execution failed: ${dbErr.message}`);
+            throw new Error(`Database execution failed: ${getErrorMessage(dbErr)}`);
         }
 
         // Format email
         const html = `
-            <h2>${report.title}</h2>
-            <p><strong>Prompt:</strong> ${report.prompt}</p>
+            <h2>${escapeHtml(report.title)}</h2>
+            <p><strong>Prompt:</strong> ${escapeHtml(report.prompt)}</p>
             <h3>Results (Top 50 rows)</h3>
             <table border="1" cellpadding="5" cellspacing="0" style="border-collapse: collapse; font-family: monospace; font-size: 12px;">
                 <thead>
                     <tr>
-                        ${resultRows.length > 0 ? Object.keys(resultRows[0]).map(k => `<th>${k}</th>`).join("") : "<th>No Data</th>"}
+                            ${resultRows.length > 0 ? Object.keys(resultRows[0]).map(k => `<th>${escapeHtml(k)}</th>`).join("") : "<th>No Data</th>"}
                     </tr>
                 </thead>
                 <tbody>
                     ${resultRows.map((row) => `
                         <tr>
-                            ${Object.values(row).map(v => `<td>${v}</td>`).join("")}
+                            ${Object.values(row).map(v => `<td>${escapeHtml(v)}</td>`).join("")}
                         </tr>
                     `).join("")}
                 </tbody>
@@ -131,7 +132,7 @@ const worker = new Worker(
             });
         } catch (emailErr: unknown) {
             console.error("Failed to send email", emailErr);
-            throw new Error(`Email sending failed: ${emailErr.message}`);
+            throw new Error(`Email sending failed: ${getErrorMessage(emailErr)}`);
         }
 
         // Update lastRunAt

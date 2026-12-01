@@ -1,12 +1,12 @@
 /**
  * @file query.test.ts
  * @description Comprehensive automated QA unit test suite for Talk2DB Query Studio Compiler & Safety Sandbox.
- * @total_test_cases 20
+ * @total_test_cases 23
  */
 
 import { isSQLSafe, extractSQL } from "../sql-chat-app/nextjs-app/src/lib/sqlSafety";
 
-describe("Talk2DB Query Studio Sandbox & Compiler Suite (20 Test Cases)", () => {
+describe("Talk2DB Query Studio Sandbox & Compiler Suite (23 Test Cases)", () => {
 
     // =========================================================================
     // SECTION 1: SQL SAFETY INJECTION CHECKERS (TC-036 to TC-045)
@@ -62,6 +62,20 @@ describe("Talk2DB Query Studio Sandbox & Compiler Suite (20 Test Cases)", () => 
         // If comments contain DROP, it should be treated cautionously
         const sqlStripped = query.replace(/\/\*[\s\S]*?\*\/|([^:]|^)\/\/.*$/g, "");
         expect(isSQLSafe(sqlStripped)).toBe(true); // After stripping comments, query is safe
+    });
+
+    it("TC-045A: Should deny PostgreSQL notification side effects", () => {
+        expect(isSQLSafe("SELECT pg_notify('channel', 'payload')")).toBe(false);
+    });
+
+    it("TC-045B: Should deny advisory locks and backend-control functions", () => {
+        expect(isSQLSafe("SELECT pg_advisory_lock(123)")).toBe(false);
+        expect(isSQLSafe("SELECT pg_cancel_backend(123)")).toBe(false);
+    });
+
+    it("TC-045C: Should deny sequence mutation functions", () => {
+        expect(isSQLSafe("SELECT nextval('private_sequence')")).toBe(false);
+        expect(isSQLSafe("SELECT setval('private_sequence', 0)")).toBe(false);
     });
 
     // =========================================================================

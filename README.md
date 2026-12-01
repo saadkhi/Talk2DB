@@ -59,7 +59,9 @@ Edit `.env` and fill in the required values — see `.env.example` for full docu
 | `DATABASE_URL` | PostgreSQL URL for the app's own database |
 | `NEXTAUTH_SECRET` | Random secret — run `openssl rand -base64 32` |
 | `NEXTAUTH_URL` | `http://localhost:3000` for local dev |
-| `DB_ENCRYPTION_KEY` | 64-char hex key — run `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `DB_ENCRYPTION_KEY` | 64-char hex AES-256-GCM key — run `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `DB_ENCRYPTION_KEY_ID` | Active encryption key ID; use a new ID when rotating keys |
+| `DB_ENCRYPTION_KEY_PREVIOUS` / `DB_ENCRYPTION_KEY_PREVIOUS_ID` | Optional prior key and ID during rotation; retain until existing records are migrated |
 | `GEMINI_API_KEY` | Free Gemini key from [aistudio.google.com](https://aistudio.google.com/apikey) |
 | `ADMIN_EMAIL` | Email address that gets admin access |
 
@@ -106,10 +108,12 @@ App runs at `http://localhost:3000`.
 
 ```bash
 cd sql-chat-app/nextjs-app
+RUN_TALK2DB_LIVE_DB_TESTS=true \
+TALK2DB_TEST_DATABASE_URL='postgresql://USER:PASSWORD@HOST:PORT/DISPOSABLE_TEST_DB' \
 npm test
 ```
 
-100 tests across 6 suites covering auth, chat parsing, SQL safety, schema introspection, visualizer, and error formatting.
+The full Jest run includes unit tests and live PostgreSQL integration checks. Use only a disposable database seeded with the expected `employees` table; the live checks are skipped unless both environment variables above are set. Selenium browser tests are in `tests-qa/selenium_demo_e2e.py`.
 
 ## Environment Variables
 
@@ -117,7 +121,7 @@ See `sql-chat-app/nextjs-app/.env.example` for a fully documented list of all va
 
 ## Troubleshooting
 
-- **`DB_ENCRYPTION_KEY` errors** — must be exactly 64 hex characters (32 bytes). Regenerate with the command in `.env.example`.
+- **`DB_ENCRYPTION_KEY` errors** — must be exactly 64 hex characters (32 bytes). For key rotation, configure the previous key variables before changing the active key, then keep them until records have been migrated.
 - **Auth not working** — ensure `NEXTAUTH_URL` matches the URL you're accessing the app on.
 - **AI not responding** — set at least one of `GEMINI_API_KEY` or `OPENROUTER_API_KEY`. The app tries Gemini first, then falls back to OpenRouter.
 - **Admin panel inaccessible** — ensure `ADMIN_EMAIL` is set and matches the email you signed in with.

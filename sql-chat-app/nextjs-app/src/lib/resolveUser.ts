@@ -1,6 +1,7 @@
 import type { Session } from "next-auth";
 import { cookies } from "next/headers";
 import prisma from "./prisma";
+import { needsReencryption, reencryptIfNeeded } from "./encryption";
 
 export type UserWithDb = {
     id: string;
@@ -39,6 +40,27 @@ export async function resolveUserWithDb(session: Session, connectionId?: string 
 
     if (!user) return null;
 
+    // Migrate legacy CBC or prior-key connection values on access. The
+    // compare-and-swap condition makes concurrent requests safe; a request
+    // that loses the race can still use its compatible decrypted value.
+    const connections = await Promise.all(user.connections.map(async (connection) => {
+        if (!needsReencryption(connection.dbConnectionString)) return connection;
+
+        const updatedSecret = reencryptIfNeeded(connection.dbConnectionString);
+        const migrated = await prisma.dbConnection.updateMany({
+            where: {
+                id: connection.id,
+                userId: user.id,
+                dbConnectionString: connection.dbConnectionString,
+            },
+            data: { dbConnectionString: updatedSecret },
+        });
+
+        return migrated.count === 1
+            ? { ...connection, dbConnectionString: updatedSecret }
+            : connection;
+    }));
+
     let activeConn = null;
     let finalConnectionId = connectionId;
 
@@ -48,11 +70,11 @@ export async function resolveUserWithDb(session: Session, connectionId?: string 
     }
 
     if (finalConnectionId) {
-        activeConn = user.connections.find((c) => c.id === finalConnectionId);
+        activeConn = connections.find((c) => c.id === finalConnectionId);
     } 
     
-    if (!activeConn && user.connections.length > 0) {
-        activeConn = user.connections.find((c) => c.isDefault) || user.connections[0];
+    if (!activeConn && connections.length > 0) {
+        activeConn = connections.find((c) => c.isDefault) || connections[0];
     }
 
     return {
@@ -61,7 +83,7 @@ export async function resolveUserWithDb(session: Session, connectionId?: string 
         name: user.name,
         dbConnectionString: activeConn?.dbConnectionString ?? null,
         dbDialect: activeConn?.dbDialect ?? null,
-        connections: user.connections,
+        connections,
     };
 }
 

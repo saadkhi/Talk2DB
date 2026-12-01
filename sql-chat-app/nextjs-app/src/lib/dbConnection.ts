@@ -1,9 +1,33 @@
-import { Pool, Client, type QueryResult, type QueryResultRow } from "pg";
+import { Pool, Client, type PoolClient, type QueryResult, type QueryResultRow } from "pg";
 import { decrypt } from "./encryption";
 import crypto from "crypto";
 
+async function runReadOnlyTransaction<T>(
+    begin: () => Promise<unknown>,
+    execute: () => Promise<T>,
+    commit: () => Promise<unknown>,
+    rollback: () => Promise<unknown>,
+): Promise<T> {
+    await begin();
+    try {
+        const result = await execute();
+        await commit();
+        return result;
+    } catch (error) {
+        await rollback().catch(() => undefined);
+        throw error;
+    }
+}
+
 // Cache pools by SHA-256 of the encrypted string (never store plaintext as key).
 const poolCache = new Map<string, Pool>();
+
+/** Close all cached customer pools during graceful shutdown and in integration tests. */
+export async function closeUserDbPools(): Promise<void> {
+    const pools = Array.from(poolCache.values());
+    poolCache.clear();
+    await Promise.all(pools.map((pool) => pool.end().catch(() => undefined)));
+}
 
 function cacheKey(encryptedStr: string): string {
     return crypto.createHash("sha256").update(encryptedStr).digest("hex");
@@ -48,6 +72,21 @@ export async function getUserDbPool(encryptedConnectionString: string): Promise<
     return pool;
 }
 
+/** Reuse a pool connection for a read-only group of related queries. */
+export async function withReadOnlyClient<T>(pool: Pool, operation: (client: PoolClient) => Promise<T>): Promise<T> {
+    const client = await pool.connect();
+    try {
+        return await runReadOnlyTransaction(
+            () => client.query("BEGIN READ ONLY"),
+            () => operation(client),
+            () => client.query("COMMIT"),
+            () => client.query("ROLLBACK"),
+        );
+    } finally {
+        client.release();
+    }
+}
+
 /**
  * Execute a SQL query against the user's database.
  *
@@ -72,7 +111,12 @@ export async function executeQuery(
         });
         try {
             await client.connect();
-            const result = await client.query(sql);
+            const result = await runReadOnlyTransaction(
+                () => client.query("BEGIN READ ONLY"),
+                () => client.query(sql),
+                () => client.query("COMMIT"),
+                () => client.query("ROLLBACK"),
+            );
             const columns = result.fields.map((f) => f.name);
             return { columns, rows: result.rows };
         } finally {
@@ -83,9 +127,19 @@ export async function executeQuery(
 
     // Non-Neon: use pool as usual
     const pool = await getUserDbPool(encryptedConnectionString);
-    const result = await pool.query(sql);
-    const columns = result.fields.map((f) => f.name);
-    return { columns, rows: result.rows };
+    const client = await pool.connect();
+    try {
+        const result = await runReadOnlyTransaction(
+            () => client.query("BEGIN READ ONLY"),
+            () => client.query(sql),
+            () => client.query("COMMIT"),
+            () => client.query("ROLLBACK"),
+        );
+        const columns = result.fields.map((f) => f.name);
+        return { columns, rows: result.rows };
+    } finally {
+        client.release();
+    }
 }
 
 export async function executeMultiQuery(
@@ -111,7 +165,12 @@ export async function executeMultiQuery(
         });
         try {
             await client.connect();
-            const result = await client.query(sql);
+            const result = await runReadOnlyTransaction(
+                () => client.query("BEGIN READ ONLY"),
+                () => client.query(sql),
+                () => client.query("COMMIT"),
+                () => client.query("ROLLBACK"),
+            );
             return toResultArray(result);
         } finally {
             await client.end().catch(() => {});
@@ -119,6 +178,16 @@ export async function executeMultiQuery(
     }
 
     const pool = await getUserDbPool(encryptedConnectionString);
-    const result = await pool.query(sql);
-    return toResultArray(result);
+    const client = await pool.connect();
+    try {
+        const result = await runReadOnlyTransaction(
+            () => client.query("BEGIN READ ONLY"),
+            () => client.query(sql),
+            () => client.query("COMMIT"),
+            () => client.query("ROLLBACK"),
+        );
+        return toResultArray(result);
+    } finally {
+        client.release();
+    }
 }

@@ -2,7 +2,7 @@ import { getErrorMessage } from "@/lib/errorUtils";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
-import { getUserDbPool } from "@/lib/dbConnection";
+import { getUserDbPool, withReadOnlyClient } from "@/lib/dbConnection";
 import { resolveUserWithDb } from "@/lib/resolveUser";
 
 const MAX_ROWS = 500;
@@ -31,21 +31,23 @@ export async function GET(req: Request) {
 
         const pool = await getUserDbPool(user.dbConnectionString);
 
-        const countResult = await pool.query(`SELECT COUNT(*) AS count FROM "${table}"`);
-        const totalRows = parseInt(countResult.rows[0].count, 10);
+        return await withReadOnlyClient(pool, async (client) => {
+            const countResult = await client.query(`SELECT COUNT(*) AS count FROM "${table}"`);
+            const totalRows = parseInt(countResult.rows[0].count, 10);
 
-        const dataResult = await pool.query(
-            `SELECT * FROM "${table}" LIMIT $1 OFFSET $2`,
-            [limit, offset]
-        );
+            const dataResult = await client.query(
+                `SELECT * FROM "${table}" LIMIT $1 OFFSET $2`,
+                [limit, offset]
+            );
 
-        const columns = dataResult.fields.map((f) => f.name);
-        const rows    = dataResult.rows;
+            const columns = dataResult.fields.map((f) => f.name);
+            const rows    = dataResult.rows;
 
-        return NextResponse.json({
-            table, totalRows, page, limit,
-            totalPages: Math.max(1, Math.ceil(totalRows / limit)),
-            columns, rows,
+            return NextResponse.json({
+                table, totalRows, page, limit,
+                totalPages: Math.max(1, Math.ceil(totalRows / limit)),
+                columns, rows,
+            });
         });
     } catch (error: unknown) {
         if (process.env.NODE_ENV !== "production") {

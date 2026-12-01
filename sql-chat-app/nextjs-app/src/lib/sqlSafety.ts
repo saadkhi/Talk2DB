@@ -57,6 +57,10 @@ const BLOCKED_FUNCTION_PATTERNS = [
     /\bpg_ls_dir\b/i,
     /\bpg_stat_file\b/i,
     /\bpg_sleep\b/i,       // timing attack
+    /\bpg_notify\s*\(/i,   // external notification side effect
+    /\bpg_advisory_(?:lock|unlock)/i, // cross-session coordination side effect
+    /\bpg_(?:cancel_backend|terminate_backend)\s*\(/i, // affect other sessions
+    /\b(?:nextval|setval)\s*\(/i, // mutate sequences
     /\blo_import\b/i,
     /\blo_export\b/i,
     /\bcopy\b\s*\(/i,       // COPY as a function call

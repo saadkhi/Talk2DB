@@ -11,17 +11,22 @@
  *
  *  LIVE DATABASE: TALK2DB_TEST_DATABASE_URL (optional; never hardcoded)
  *
- * @total_test_cases 29
+ * @total_test_cases 35
  */
 
 import { Client } from "pg";
+import { createCipheriv } from "node:crypto";
 import { isSQLSafe, extractSQL } from "../sql-chat-app/nextjs-app/src/lib/sqlSafety";
-import { encrypt, decrypt } from "../sql-chat-app/nextjs-app/src/lib/encryption";
+import { decrypt, encrypt, needsReencryption, reencryptIfNeeded } from "../sql-chat-app/nextjs-app/src/lib/encryption";
+import { closeUserDbPools, executeMultiQuery, executeQuery } from "../sql-chat-app/nextjs-app/src/lib/dbConnection";
 import { sanitizeConnectionString } from "../sql-chat-app/nextjs-app/src/lib/sanitizeConnectionString";
 import { formatDatabaseError } from "../sql-chat-app/nextjs-app/src/lib/errorFormatter";
 
 // ─── Environment ──────────────────────────────────────────────────────────────
 process.env.DB_ENCRYPTION_KEY  = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+process.env.DB_ENCRYPTION_KEY_ID = "primary";
+delete process.env.DB_ENCRYPTION_KEY_PREVIOUS;
+delete process.env.DB_ENCRYPTION_KEY_PREVIOUS_ID;
 process.env.FREEAPI_KEY        = "apf_test_only_dummy_value";
 process.env.LLM_PROVIDER       = "apifreellm";
 process.env.GEMINI_API_KEY     = "";
@@ -57,6 +62,13 @@ const EXPECTED_EMPLOYEES_UNDER_60K = [
     { name: "Tina Scott",     salary: 42000.00 },
     { name: "Isabella Moore", salary: 55000.00 },
 ];
+
+function encryptLegacyCbc(value: string, keyHex: string): string {
+    const iv = Buffer.alloc(16, 7);
+    const cipher = createCipheriv("aes-256-cbc", Buffer.from(keyHex, "hex"), iv);
+    const ciphertext = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
+    return `${iv.toString("hex")}:${ciphertext.toString("hex")}`;
+}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -150,6 +162,10 @@ async function runQueryExecutionPipeline(
 
 describeLiveDb("Talk2DB E2E — Query Studio: employees with salary < 60000 (LIVE DB)", () => {
 
+    afterAll(async () => {
+        await closeUserDbPools();
+    });
+
     // =========================================================================
     // PHASE 1 — Provider Configuration (TC-101 to TC-103)
     // Confirm that ONLY APIFreeLLM is active. No other AI providers.
@@ -194,17 +210,66 @@ describeLiveDb("Talk2DB E2E — Query Studio: employees with salary < 60000 (LIV
         expect(/^[0-9a-fA-F]{64}$/.test(key)).toBe(true);
     });
 
-    it("TC-106: encrypt() stores the connection string as IV:ciphertext — never plaintext", () => {
+    it("TC-106: encrypt() stores a versioned AES-GCM value — never plaintext", () => {
         const encrypted = encrypt(TEST_DATABASE_URL);
         const parts = encrypted.split(":");
-        expect(parts.length).toBe(2);
-        expect(parts[0].length).toBe(32); // 16-byte IV = 32 hex chars
+        expect(parts).toHaveLength(5);
+        expect(parts[0]).toBe("v2");
+        expect(parts[1]).toBe("primary");
+        expect(parts[2]).toHaveLength(24); // 12-byte IV = 24 hex chars
+        expect(parts[3]).toHaveLength(32); // 16-byte GCM tag = 32 hex chars
         expect(encrypted).not.toContain(TEST_DATABASE_URL); // plaintext never stored
     });
 
     it("TC-107: decrypt(encrypt(url)) round-trip returns original connection string", () => {
         const encrypted = encrypt(TEST_DATABASE_URL);
         expect(decrypt(encrypted)).toBe(TEST_DATABASE_URL);
+    });
+
+    it("TC-107A: GCM authentication rejects a tampered connection string", () => {
+        const encrypted = encrypt(TEST_DATABASE_URL);
+        const tampered = `${encrypted.slice(0, -1)}${encrypted.endsWith("0") ? "1" : "0"}`;
+        expect(() => decrypt(tampered)).toThrow(/authentication|invalid data/i);
+    });
+
+    it("TC-107B: legacy CBC values remain readable and are upgraded to GCM", () => {
+        const legacy = encryptLegacyCbc(TEST_DATABASE_URL, process.env.DB_ENCRYPTION_KEY!);
+        expect(decrypt(legacy)).toBe(TEST_DATABASE_URL);
+        expect(needsReencryption(legacy)).toBe(true);
+
+        const upgraded = reencryptIfNeeded(legacy);
+        expect(upgraded.startsWith("v2:primary:")).toBe(true);
+        expect(needsReencryption(upgraded)).toBe(false);
+        expect(decrypt(upgraded)).toBe(TEST_DATABASE_URL);
+    });
+
+    it("TC-107C: key rotation reads the previous key and re-encrypts with the active key", () => {
+        const oldKey = process.env.DB_ENCRYPTION_KEY!;
+        const oldKeyId = process.env.DB_ENCRYPTION_KEY_ID;
+        const previousKey = process.env.DB_ENCRYPTION_KEY_PREVIOUS;
+        const previousKeyId = process.env.DB_ENCRYPTION_KEY_PREVIOUS_ID;
+        const oldCiphertext = encrypt(TEST_DATABASE_URL);
+
+        try {
+            process.env.DB_ENCRYPTION_KEY_PREVIOUS = oldKey;
+            process.env.DB_ENCRYPTION_KEY_PREVIOUS_ID = oldKeyId;
+            process.env.DB_ENCRYPTION_KEY = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
+            process.env.DB_ENCRYPTION_KEY_ID = "rotation-2";
+
+            expect(decrypt(oldCiphertext)).toBe(TEST_DATABASE_URL);
+            expect(needsReencryption(oldCiphertext)).toBe(true);
+            const rotated = reencryptIfNeeded(oldCiphertext);
+            expect(rotated.startsWith("v2:rotation-2:")).toBe(true);
+            expect(decrypt(rotated)).toBe(TEST_DATABASE_URL);
+        } finally {
+            process.env.DB_ENCRYPTION_KEY = oldKey;
+            if (oldKeyId === undefined) delete process.env.DB_ENCRYPTION_KEY_ID;
+            else process.env.DB_ENCRYPTION_KEY_ID = oldKeyId;
+            if (previousKey === undefined) delete process.env.DB_ENCRYPTION_KEY_PREVIOUS;
+            else process.env.DB_ENCRYPTION_KEY_PREVIOUS = previousKey;
+            if (previousKeyId === undefined) delete process.env.DB_ENCRYPTION_KEY_PREVIOUS_ID;
+            else process.env.DB_ENCRYPTION_KEY_PREVIOUS_ID = previousKeyId;
+        }
     });
 
     // =========================================================================
@@ -234,6 +299,30 @@ describeLiveDb("Talk2DB E2E — Query Studio: employees with salary < 60000 (LIV
         expect(colNames).toContain("name");
         expect(colNames).toContain("salary");
         expect(colNames).toContain("department");
+    }, 20000);
+
+    it("TC-110A: app query executor runs SELECT inside a read-only transaction", async () => {
+        const encryptedUrl = encrypt(TEST_DATABASE_URL);
+        const result = await executeQuery(encryptedUrl, "SELECT COUNT(*)::int AS count FROM employees");
+        expect(Number(result.rows[0].count)).toBe(20);
+    }, 20000);
+
+    it("TC-110B: app query executor rejects writes and leaves the table unchanged", async () => {
+        const encryptedUrl = encrypt(TEST_DATABASE_URL);
+        const insertSql = "INSERT INTO employees (name, department, position, salary, hire_date) VALUES ('Unsafe Test', 'QA', 'Tester', 1, CURRENT_DATE)";
+        await expect(executeQuery(encryptedUrl, insertSql)).rejects.toThrow();
+        await expect(executeMultiQuery(encryptedUrl, `SELECT 1; ${insertSql}`)).rejects.toThrow();
+
+        const { rows } = await executeLiveQuery("SELECT COUNT(*) AS count FROM employees");
+        expect(Number(rows[0].count)).toBe(20);
+    }, 20000);
+
+    it("TC-110C: multi-query execution keeps every statement in one read-only transaction", async () => {
+        const encryptedUrl = encrypt(TEST_DATABASE_URL);
+        const results = await executeMultiQuery(encryptedUrl, "SELECT 1 AS first_value; SELECT 2 AS second_value");
+        expect(results).toHaveLength(2);
+        expect(results[0].rows[0].first_value).toBe(1);
+        expect(results[1].rows[0].second_value).toBe(2);
     }, 20000);
 
     // =========================================================================
