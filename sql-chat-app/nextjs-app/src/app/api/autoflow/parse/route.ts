@@ -270,8 +270,7 @@ export async function POST(req: Request) {
                 fileName, format: "pdf", columns, rows: rows.slice(0, 1000),
                 totalRows, stats,
                 text: text.slice(0, 8000), // first 8k chars for AI context
-                pdfMeta: { pages: data.total, info: data.info },
-            });
+            } satisfies ParseResult);
         }
 
         return NextResponse.json(
