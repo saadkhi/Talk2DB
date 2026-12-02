@@ -8,6 +8,7 @@
  */
 import React, { useState } from "react";
 import Link from "next/link";
+import { BarChart3, Braces, GitBranch, LockKeyhole, Search } from "lucide-react";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -106,10 +107,10 @@ const PRESETS = [
         description: "Browse all 15 customers",
     },
     {
-        label: "Revenue by Category",
+        label: "Products by Category",
         table: "products",
         sql: "SELECT category, COUNT(*) as products, ROUND(AVG(price),2) as avg_price, SUM(stock) as total_stock FROM products GROUP BY category ORDER BY avg_price DESC",
-        description: "Products grouped by category with averages",
+        description: "Category breakdown with average prices and stock totals",
     },
     {
         label: "Salary by Department",
@@ -494,7 +495,7 @@ function runLocalQuery(sql: string): { columns: string[]; rows: Row[]; error?: s
 }
 
 // Simple bar chart using plain divs
-function BarChart({ rows, labelCol, valueCol, color = "#6366f1" }: {
+function BarChart({ rows, labelCol, valueCol, color = "#dafa9c" }: {
     rows: Row[]; labelCol: string; valueCol: string; color?: string;
 }) {
     const max = Math.max(...rows.map(r => Number(r[valueCol]) || 0));
@@ -506,7 +507,7 @@ function BarChart({ rows, labelCol, valueCol, color = "#6366f1" }: {
                 const pct = Math.round((val / max) * 100);
                 return (
                     <div key={i} style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                        <span style={{ fontSize: "11px", color: "#9CA3AF", width: "110px", flexShrink: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        <span style={{ fontSize: "11px", color: "#b9beb4", width: "110px", flexShrink: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                             {String(row[labelCol])}
                         </span>
                         <div style={{ flex: 1, height: "22px", background: "rgba(255,255,255,0.04)", borderRadius: "4px", overflow: "hidden" }}>
@@ -530,7 +531,7 @@ function DataTable({ columns, rows }: { columns: string[]; rows: Row[] }) {
                 <thead>
                     <tr style={{ background: "rgba(255,255,255,0.04)" }}>
                         {visibleCols.map(c => (
-                            <th key={c} style={{ padding: "9px 14px", textAlign: "left", color: "#818cf8", fontWeight: 700, fontSize: "10px", textTransform: "uppercase", letterSpacing: "0.07em", whiteSpace: "nowrap" }}>{c}</th>
+                            <th key={c} style={{ padding: "9px 14px", textAlign: "left", color: "#c1dc8d", fontWeight: 700, fontSize: "10px", textTransform: "uppercase", letterSpacing: "0.07em", whiteSpace: "nowrap" }}>{c}</th>
                         ))}
                     </tr>
                 </thead>
@@ -540,9 +541,9 @@ function DataTable({ columns, rows }: { columns: string[]; rows: Row[] }) {
                             onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = "rgba(255,255,255,0.025)"}
                             onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = "transparent"}>
                             {visibleCols.map(c => (
-                                <td key={c} style={{ padding: "9px 14px", color: "#D1D5DB", maxWidth: "180px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                                    {row[c] === true ? <span style={{ color: "#34d399", fontWeight: 700 }}>✓ Yes</span>
-                                        : row[c] === false ? <span style={{ color: "#6B7280" }}>No</span>
+                                <td key={c} style={{ padding: "9px 14px", color: "#e5e7df", maxWidth: "180px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                    {row[c] === true ? <span style={{ color: "#dafa9c", fontWeight: 700 }}>✓ Yes</span>
+                                        : row[c] === false ? <span style={{ color: "#8f8f8f" }}>No</span>
                                         : String(row[c] ?? "—")}
                                 </td>
                             ))}
@@ -609,29 +610,29 @@ function QueryTab() {
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
             {/* AI prompt bar */}
-            <div style={{ background: "#0d0f1a", border: "1px solid rgba(99,102,241,0.25)", borderRadius: "14px", padding: "18px 20px" }}>
-                <p style={{ fontSize: "11px", fontWeight: 700, color: "#6B7280", textTransform: "uppercase", letterSpacing: "0.08em", margin: "0 0 10px" }}>Ask in plain English or write SQL directly</p>
+            <div style={{ background: "#151715", border: "1px solid rgba(218,250,156,0.25)", borderRadius: "14px", padding: "18px 20px" }}>
+                <p style={{ fontSize: "11px", fontWeight: 700, color: "#8f8f8f", textTransform: "uppercase", letterSpacing: "0.08em", margin: "0 0 10px" }}>Ask in plain English or write SQL directly</p>
                 <div style={{ display: "flex", gap: "8px" }}>
                     <input value={aiPrompt} onChange={e => setAiPrompt(e.target.value)}
                         placeholder="e.g. customers whose name starts with J  OR  SELECT * FROM products WHERE price > 100"
                         onKeyDown={e => e.key === "Enter" && !generating && handleNaturalLanguage()}
                         style={{ flex: 1, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "9px", color: "#fff", padding: "10px 14px", fontSize: "13px", fontFamily: "inherit", outline: "none" }}
-                        onFocus={e => (e.currentTarget.style.borderColor = "#6366f1")}
+                        onFocus={e => (e.currentTarget.style.borderColor = "#dafa9c")}
                         onBlur={e => (e.currentTarget.style.borderColor = "rgba(255,255,255,0.1)")} />
                     <button onClick={handleNaturalLanguage} disabled={generating || !aiPrompt.trim()}
-                        style={{ padding: "10px 20px", borderRadius: "9px", fontSize: "12px", fontWeight: 700, background: generating ? "rgba(99,102,241,0.4)" : "linear-gradient(135deg,#6366f1,#8b5cf6)", border: "none", color: "#fff", cursor: generating ? "not-allowed" : "pointer", whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: "7px" }}>
+                        style={{ padding: "10px 20px", borderRadius: "999px", fontSize: "13px", fontWeight: 600, background: generating ? "rgba(218,250,156,0.4)" : "#dafa9c", border: "none", color: "#0f0f0f", cursor: generating ? "not-allowed" : "pointer", whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: "7px" }}>
                         {generating && <div style={{ width: "12px", height: "12px", border: "2px solid rgba(255,255,255,0.3)", borderTop: "2px solid #fff", borderRadius: "50%", animation: "spin 0.7s linear infinite" }} />}
-                        {generating ? "Running…" : "▶ Run"}
+                        {generating ? "Running…" : "Run"}
                     </button>
                 </div>
             </div>
 
             {/* NL → SQL feedback */}
             {nlFeedback && (
-                <div style={{ display: "flex", alignItems: "center", gap: "8px", padding: "8px 14px", background: "rgba(99,102,241,0.06)", border: "1px solid rgba(99,102,241,0.2)", borderRadius: "9px", fontSize: "11px", color: "#a5b4fc" }}>
-                    <svg width="13" height="13" fill="none" stroke="#6366f1" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" /></svg>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", padding: "8px 14px", background: "rgba(218,250,156,0.06)", border: "1px solid rgba(218,250,156,0.2)", borderRadius: "9px", fontSize: "11px", color: "#c1d2ab" }}>
+                    <svg width="13" height="13" fill="none" stroke="#dafa9c" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" /></svg>
                     <span>✓ Natural language converted to SQL and executed</span>
-                    <button onClick={() => setNlFeedback(null)} style={{ marginLeft: "auto", background: "none", border: "none", color: "#6B7280", cursor: "pointer", fontSize: "13px" }}>×</button>
+                    <button onClick={() => setNlFeedback(null)} style={{ marginLeft: "auto", background: "none", border: "none", color: "#8f8f8f", cursor: "pointer", fontSize: "13px" }}>×</button>
                 </div>
             )}
 
@@ -639,32 +640,32 @@ function QueryTab() {
             <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
                 {PRESETS.map((p, i) => (
                     <button key={i} onClick={() => handlePreset(i)}
-                        style={{ padding: "5px 14px", borderRadius: "20px", fontSize: "11px", fontWeight: 600, cursor: "pointer", border: "1px solid", borderColor: activePreset === i ? "rgba(99,102,241,0.5)" : "rgba(255,255,255,0.08)", background: activePreset === i ? "rgba(99,102,241,0.15)" : "rgba(255,255,255,0.03)", color: activePreset === i ? "#a5b4fc" : "#9CA3AF", transition: "all 0.15s" }}>
+                        style={{ padding: "5px 14px", borderRadius: "20px", fontSize: "11px", fontWeight: 600, cursor: "pointer", border: "1px solid", borderColor: activePreset === i ? "rgba(218,250,156,0.5)" : "rgba(255,255,255,0.08)", background: activePreset === i ? "rgba(218,250,156,0.15)" : "rgba(255,255,255,0.03)", color: activePreset === i ? "#c1d2ab" : "#b9beb4", transition: "all 0.15s" }}>
                         {p.label}
                     </button>
                 ))}
             </div>
 
             {/* SQL editor */}
-            <div style={{ background: "#0d0f1a", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "12px", overflow: "hidden" }}>
+            <div style={{ background: "#151715", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "12px", overflow: "hidden" }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 16px", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-                    <span style={{ fontSize: "10px", fontWeight: 700, color: "#6366f1", textTransform: "uppercase", letterSpacing: "0.08em" }}>SQL</span>
-                    <button onClick={() => runQuery(sql)} style={{ padding: "4px 14px", borderRadius: "6px", fontSize: "11px", fontWeight: 700, background: "rgba(99,102,241,0.15)", border: "1px solid rgba(99,102,241,0.3)", color: "#818cf8", cursor: "pointer" }}>
+                    <span style={{ fontSize: "10px", fontWeight: 700, color: "#dafa9c", textTransform: "uppercase", letterSpacing: "0.08em" }}>SQL</span>
+                    <button onClick={() => runQuery(sql)} style={{ padding: "4px 14px", borderRadius: "6px", fontSize: "11px", fontWeight: 700, background: "rgba(218,250,156,0.15)", border: "1px solid rgba(218,250,156,0.3)", color: "#c1dc8d", cursor: "pointer" }}>
                         Run Query ▶
                     </button>
                 </div>
                 <textarea value={sql} onChange={e => setSql(e.target.value)}
-                    style={{ width: "100%", minHeight: "100px", background: "transparent", border: "none", color: "#94a3b8", padding: "14px 16px", fontSize: "12px", fontFamily: "monospace", lineHeight: 1.7, outline: "none", resize: "vertical", boxSizing: "border-box" }} />
+                    style={{ width: "100%", minHeight: "100px", background: "transparent", border: "none", color: "#8f968b", padding: "14px 16px", fontSize: "12px", fontFamily: "monospace", lineHeight: 1.7, outline: "none", resize: "vertical", boxSizing: "border-box" }} />
             </div>
 
             {/* Results */}
-            {error && <div style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)", borderRadius: "10px", padding: "12px 16px", fontSize: "12px", color: "#f87171" }}>⚠ {error}</div>}
-            {loading && <div style={{ display: "flex", gap: "10px", alignItems: "center", color: "#6B7280", fontSize: "13px", padding: "16px 0" }}><div style={{ width: "16px", height: "16px", border: "2px solid rgba(99,102,241,0.2)", borderTop: "2px solid #6366f1", borderRadius: "50%", animation: "spin 0.7s linear infinite" }} />Running query…</div>}
+            {error && <div style={{ background: "rgba(237,158,152,0.08)", border: "1px solid rgba(237,158,152,0.2)", borderRadius: "10px", padding: "12px 16px", fontSize: "12px", color: "#ed9e98" }}>⚠ {error}</div>}
+            {loading && <div style={{ display: "flex", gap: "10px", alignItems: "center", color: "#8f8f8f", fontSize: "13px", padding: "16px 0" }}><div style={{ width: "16px", height: "16px", border: "2px solid rgba(218,250,156,0.2)", borderTop: "2px solid #dafa9c", borderRadius: "50%", animation: "spin 0.7s linear infinite" }} />Running query…</div>}
             {result && !loading && (
-                <div style={{ background: "#0d0f1a", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "12px", overflow: "hidden" }}>
+                <div style={{ background: "#151715", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "12px", overflow: "hidden" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "8px", padding: "10px 16px", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-                        <div style={{ width: "7px", height: "7px", borderRadius: "50%", background: "#10b981" }} />
-                        <span style={{ fontSize: "10px", fontWeight: 700, color: "#10b981", textTransform: "uppercase", letterSpacing: "0.08em" }}>Results — {result.rows.length} rows</span>
+                        <div style={{ width: "7px", height: "7px", borderRadius: "50%", background: "#a8d5b9" }} />
+                        <span style={{ fontSize: "10px", fontWeight: 700, color: "#a8d5b9", textTransform: "uppercase", letterSpacing: "0.08em" }}>Results — {result.rows.length} rows</span>
                     </div>
                     <div style={{ padding: "12px 16px" }}><DataTable columns={result.columns} rows={result.rows} /></div>
                 </div>
@@ -681,22 +682,22 @@ function SchemaTab() {
         <div style={{ display: "flex", gap: "16px", flexWrap: "wrap" }}>
             {/* Table list */}
             <div style={{ minWidth: "160px", display: "flex", flexDirection: "column", gap: "4px" }}>
-                <p style={{ fontSize: "10px", fontWeight: 700, color: "#6B7280", textTransform: "uppercase", letterSpacing: "0.08em", margin: "0 0 8px" }}>Tables</p>
+                <p style={{ fontSize: "10px", fontWeight: 700, color: "#8f8f8f", textTransform: "uppercase", letterSpacing: "0.08em", margin: "0 0 8px" }}>Tables</p>
                 {Object.keys(DEMO).map(t => (
-                    <button key={t} onClick={() => setSelected(t)} style={{ padding: "8px 14px", borderRadius: "8px", fontSize: "12px", fontWeight: 600, cursor: "pointer", textAlign: "left", border: "1px solid", borderColor: selected === t ? "rgba(99,102,241,0.4)" : "rgba(255,255,255,0.06)", background: selected === t ? "rgba(99,102,241,0.12)" : "rgba(255,255,255,0.02)", color: selected === t ? "#a5b4fc" : "#9CA3AF", transition: "all 0.15s", display: "flex", alignItems: "center", gap: "8px" }}>
+                    <button key={t} onClick={() => setSelected(t)} style={{ padding: "8px 14px", borderRadius: "8px", fontSize: "12px", fontWeight: 600, cursor: "pointer", textAlign: "left", border: "1px solid", borderColor: selected === t ? "rgba(218,250,156,0.4)" : "rgba(255,255,255,0.06)", background: selected === t ? "rgba(218,250,156,0.12)" : "rgba(255,255,255,0.02)", color: selected === t ? "#c1d2ab" : "#b9beb4", transition: "all 0.15s", display: "flex", alignItems: "center", gap: "8px" }}>
                         <svg width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" style={{ opacity: 0.6 }}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 2.625c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125" />
                         </svg>
                         {t}
-                        <span style={{ marginLeft: "auto", fontSize: "10px", color: "#4B5563", background: "rgba(255,255,255,0.05)", borderRadius: "20px", padding: "1px 7px" }}>{DEMO[t].rows.length}</span>
+                        <span style={{ marginLeft: "auto", fontSize: "10px", color: "#70766d", background: "rgba(255,255,255,0.05)", borderRadius: "20px", padding: "1px 7px" }}>{DEMO[t].rows.length}</span>
                     </button>
                 ))}
             </div>
             {/* Column details */}
-            <div style={{ flex: 1, minWidth: "300px", background: "#0d0f1a", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "12px", overflow: "hidden" }}>
+            <div style={{ flex: 1, minWidth: "300px", background: "#151715", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "12px", overflow: "hidden" }}>
                 <div style={{ padding: "12px 16px", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-                    <span style={{ fontFamily: "monospace", fontSize: "14px", fontWeight: 700, color: "#a5b4fc" }}>{selected}</span>
-                    <span style={{ fontSize: "11px", color: "#6B7280", marginLeft: "10px" }}>{table.rows.length} rows · {table.columns.length} columns</span>
+                    <span style={{ fontFamily: "monospace", fontSize: "14px", fontWeight: 700, color: "#c1d2ab" }}>{selected}</span>
+                    <span style={{ fontSize: "11px", color: "#8f8f8f", marginLeft: "10px" }}>{table.rows.length} rows · {table.columns.length} columns</span>
                 </div>
                 <div style={{ padding: "12px 16px", display: "flex", flexDirection: "column", gap: "6px" }}>
                     {table.columns.map((col, i) => {
@@ -706,16 +707,16 @@ function SchemaTab() {
                         const isPK = col === "id";
                         return (
                             <div key={col} style={{ display: "flex", alignItems: "center", gap: "10px", padding: "8px 10px", borderRadius: "8px", background: i % 2 === 0 ? "rgba(255,255,255,0.02)" : "transparent" }}>
-                                <span style={{ fontFamily: "monospace", fontSize: "12px", fontWeight: 700, color: isPK ? "#f59e0b" : "#D1D5DB", minWidth: "120px" }}>{col}{isPK ? " 🔑" : ""}</span>
-                                <span style={{ fontSize: "10px", fontWeight: 600, color: "#22d3ee", background: "rgba(34,211,238,0.08)", border: "1px solid rgba(34,211,238,0.15)", borderRadius: "20px", padding: "1px 8px" }}>{type}</span>
-                                <span style={{ fontSize: "11px", color: "#4B5563", marginLeft: "auto", fontFamily: "monospace" }}>{String(val ?? "null").slice(0, 20)}</span>
+                                <span style={{ fontFamily: "monospace", fontSize: "12px", fontWeight: 700, color: isPK ? "#e6bd76" : "#e5e7df", minWidth: "120px" }}>{col}{isPK ? " (PK)" : ""}</span>
+                                <span style={{ fontSize: "10px", fontWeight: 600, color: "#c6e2d4", background: "rgba(198,226,212,0.08)", border: "1px solid rgba(198,226,212,0.15)", borderRadius: "20px", padding: "1px 8px" }}>{type}</span>
+                                <span style={{ fontSize: "11px", color: "#70766d", marginLeft: "auto", fontFamily: "monospace" }}>{String(val ?? "null").slice(0, 20)}</span>
                             </div>
                         );
                     })}
                 </div>
                 {/* Sample preview */}
                 <div style={{ padding: "0 16px 16px" }}>
-                    <p style={{ fontSize: "10px", fontWeight: 700, color: "#6B7280", textTransform: "uppercase", letterSpacing: "0.08em", margin: "8px 0" }}>Sample Data (first 5 rows)</p>
+                    <p style={{ fontSize: "10px", fontWeight: 700, color: "#8f8f8f", textTransform: "uppercase", letterSpacing: "0.08em", margin: "8px 0" }}>Sample Data (first 5 rows)</p>
                     <DataTable columns={table.columns} rows={table.rows.slice(0, 5)} />
                 </div>
             </div>
@@ -747,13 +748,13 @@ function ProfilerTab() {
         };
     });
 
-    const TYPE_CLR: Record<string, string> = { number: "#34d399", boolean: "#f59e0b", text: "#a78bfa" };
+    const TYPE_CLR: Record<string, string> = { number: "#dafa9c", boolean: "#e6bd76", text: "#b8cf9b" };
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
             <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                 {Object.keys(DEMO).map(t => (
-                    <button key={t} onClick={() => setSelected(t)} style={{ padding: "6px 16px", borderRadius: "20px", fontSize: "12px", fontWeight: 600, cursor: "pointer", border: "1px solid", borderColor: selected === t ? "rgba(99,102,241,0.5)" : "rgba(255,255,255,0.08)", background: selected === t ? "rgba(99,102,241,0.15)" : "rgba(255,255,255,0.03)", color: selected === t ? "#a5b4fc" : "#9CA3AF", transition: "all 0.15s" }}>
+                    <button key={t} onClick={() => setSelected(t)} style={{ padding: "6px 16px", borderRadius: "20px", fontSize: "12px", fontWeight: 600, cursor: "pointer", border: "1px solid", borderColor: selected === t ? "rgba(218,250,156,0.5)" : "rgba(255,255,255,0.08)", background: selected === t ? "rgba(218,250,156,0.15)" : "rgba(255,255,255,0.03)", color: selected === t ? "#c1d2ab" : "#b9beb4", transition: "all 0.15s" }}>
                         {t}
                     </button>
                 ))}
@@ -761,28 +762,28 @@ function ProfilerTab() {
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(130px,1fr))", gap: "10px" }}>
                 {[
-                    { label: "Rows",     val: table.rows.length,   color: "#6366f1" },
-                    { label: "Columns",  val: table.columns.length, color: "#a78bfa" },
-                    { label: "Nulls",    val: stats.filter(s => s.nullCount > 0).length, color: "#f87171" },
-                    { label: "Num Cols", val: stats.filter(s => s.type === "number").length, color: "#34d399" },
+                    { label: "Rows",     val: table.rows.length,   color: "#dafa9c" },
+                    { label: "Columns",  val: table.columns.length, color: "#b8cf9b" },
+                    { label: "Nulls",    val: stats.filter(s => s.nullCount > 0).length, color: "#ed9e98" },
+                    { label: "Num Cols", val: stats.filter(s => s.type === "number").length, color: "#dafa9c" },
                 ].map(item => (
-                    <div key={item.label} style={{ background: "#0d0f1a", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "12px", padding: "14px 16px" }}>
-                        <p style={{ fontSize: "10px", fontWeight: 700, color: "#6B7280", textTransform: "uppercase", letterSpacing: "0.08em", margin: "0 0 4px" }}>{item.label}</p>
+                    <div key={item.label} style={{ background: "#151715", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "12px", padding: "14px 16px" }}>
+                        <p style={{ fontSize: "10px", fontWeight: 700, color: "#8f8f8f", textTransform: "uppercase", letterSpacing: "0.08em", margin: "0 0 4px" }}>{item.label}</p>
                         <p style={{ fontSize: "22px", fontWeight: 800, color: item.color, margin: 0 }}>{item.val}</p>
                     </div>
                 ))}
             </div>
 
-            <div style={{ background: "#0d0f1a", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "12px", overflow: "hidden" }}>
+            <div style={{ background: "#151715", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "12px", overflow: "hidden" }}>
                 <div style={{ padding: "12px 16px", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-                    <span style={{ fontSize: "10px", fontWeight: 700, color: "#6B7280", textTransform: "uppercase", letterSpacing: "0.08em" }}>Column Analysis — {selected}</span>
+                    <span style={{ fontSize: "10px", fontWeight: 700, color: "#8f8f8f", textTransform: "uppercase", letterSpacing: "0.08em" }}>Column Analysis — {selected}</span>
                 </div>
                 <div style={{ overflowX: "auto" }}>
                     <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
                         <thead>
                             <tr style={{ background: "rgba(255,255,255,0.03)" }}>
                                 {["Column","Type","Nulls %","Distinct","Range / Samples","Quality"].map(h => (
-                                    <th key={h} style={{ padding: "9px 14px", textAlign: "left", fontSize: "10px", fontWeight: 700, color: "#6B7280", textTransform: "uppercase", letterSpacing: "0.06em", whiteSpace: "nowrap" }}>{h}</th>
+                                    <th key={h} style={{ padding: "9px 14px", textAlign: "left", fontSize: "10px", fontWeight: 700, color: "#8f8f8f", textTransform: "uppercase", letterSpacing: "0.06em", whiteSpace: "nowrap" }}>{h}</th>
                                 ))}
                             </tr>
                         </thead>
@@ -791,26 +792,26 @@ function ProfilerTab() {
                                 <tr key={s.col} style={{ borderTop: "1px solid rgba(255,255,255,0.05)" }}
                                     onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = "rgba(255,255,255,0.02)"}
                                     onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = "transparent"}>
-                                    <td style={{ padding: "9px 14px", fontFamily: "monospace", fontWeight: 700, color: "#D1D5DB" }}>{s.col}</td>
+                                    <td style={{ padding: "9px 14px", fontFamily: "monospace", fontWeight: 700, color: "#e5e7df" }}>{s.col}</td>
                                     <td style={{ padding: "9px 14px" }}>
-                                        <span style={{ fontSize: "10px", fontWeight: 700, padding: "2px 8px", borderRadius: "20px", background: `${TYPE_CLR[s.type] ?? "#6B7280"}18`, color: TYPE_CLR[s.type] ?? "#6B7280", border: `1px solid ${TYPE_CLR[s.type] ?? "#6B7280"}30` }}>{s.type}</span>
+                                        <span style={{ fontSize: "10px", fontWeight: 700, padding: "2px 8px", borderRadius: "20px", background: `${TYPE_CLR[s.type] ?? "#8f8f8f"}18`, color: TYPE_CLR[s.type] ?? "#8f8f8f", border: `1px solid ${TYPE_CLR[s.type] ?? "#8f8f8f"}30` }}>{s.type}</span>
                                     </td>
                                     <td style={{ padding: "9px 14px" }}>
                                         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                                            <span style={{ fontWeight: 700, color: s.nullPct > 30 ? "#f87171" : "#D1D5DB" }}>{s.nullPct}%</span>
+                                            <span style={{ fontWeight: 700, color: s.nullPct > 30 ? "#ed9e98" : "#e5e7df" }}>{s.nullPct}%</span>
                                             <div style={{ width: "50px", height: "4px", background: "rgba(255,255,255,0.06)", borderRadius: "2px" }}>
-                                                <div style={{ height: "100%", width: `${s.nullPct}%`, background: s.nullPct > 30 ? "#f87171" : "#10b981", borderRadius: "2px" }} />
+                                                <div style={{ height: "100%", width: `${s.nullPct}%`, background: s.nullPct > 30 ? "#ed9e98" : "#a8d5b9", borderRadius: "2px" }} />
                                             </div>
                                         </div>
                                     </td>
-                                    <td style={{ padding: "9px 14px", color: "#9CA3AF", fontFamily: "monospace" }}>{s.distinct}</td>
-                                    <td style={{ padding: "9px 14px", fontSize: "11px", color: "#6B7280" }}>
-                                        {s.min !== null ? <span style={{ color: "#a78bfa", fontFamily: "monospace" }}>{s.min.toLocaleString()} – {s.max?.toLocaleString()} (avg {s.avg?.toLocaleString()})</span> : s.samples.join(", ")}
+                                    <td style={{ padding: "9px 14px", color: "#b9beb4", fontFamily: "monospace" }}>{s.distinct}</td>
+                                    <td style={{ padding: "9px 14px", fontSize: "11px", color: "#8f8f8f" }}>
+                                        {s.min !== null ? <span style={{ color: "#b8cf9b", fontFamily: "monospace" }}>{s.min.toLocaleString()} – {s.max?.toLocaleString()} (avg {s.avg?.toLocaleString()})</span> : s.samples.join(", ")}
                                     </td>
                                     <td style={{ padding: "9px 14px" }}>
                                         {s.nullPct === 0
-                                            ? <span style={{ fontSize: "10px", fontWeight: 700, padding: "2px 8px", borderRadius: "4px", background: "rgba(16,185,129,0.1)", border: "1px solid rgba(16,185,129,0.2)", color: "#34d399" }}>✓ Clean</span>
-                                            : <span style={{ fontSize: "10px", fontWeight: 700, padding: "2px 8px", borderRadius: "4px", background: "rgba(245,158,11,0.1)", border: "1px solid rgba(245,158,11,0.2)", color: "#f59e0b" }}>Has Nulls</span>}
+                                            ? <span style={{ fontSize: "10px", fontWeight: 700, padding: "2px 8px", borderRadius: "4px", background: "rgba(168,213,185,0.1)", border: "1px solid rgba(168,213,185,0.2)", color: "#dafa9c" }}>✓ Clean</span>
+                                            : <span style={{ fontSize: "10px", fontWeight: 700, padding: "2px 8px", borderRadius: "4px", background: "rgba(230,189,118,0.1)", border: "1px solid rgba(230,189,118,0.2)", color: "#e6bd76" }}>Has Nulls</span>}
                                     </td>
                                 </tr>
                             ))}
@@ -827,7 +828,7 @@ function VisualizerTab() {
     const charts = [
         {
             title: "Revenue by Product Category",
-            labelCol: "name", valueCol: "price", color: "#6366f1",
+            labelCol: "name", valueCol: "price", color: "#dafa9c",
             data: [
                 { name: "Electronics", price: 746 },
                 { name: "Furniture",   price: 1038 },
@@ -838,7 +839,7 @@ function VisualizerTab() {
         },
         {
             title: "Avg Salary by Department",
-            labelCol: "name", valueCol: "price", color: "#06b6d4",
+            labelCol: "name", valueCol: "price", color: "#b5d7c1",
             data: [
                 { name: "Engineering", price: 101250 },
                 { name: "Finance",     price: 85000 },
@@ -848,7 +849,7 @@ function VisualizerTab() {
         },
         {
             title: "Customer Count by Country (Top 5)",
-            labelCol: "name", valueCol: "price", color: "#10b981",
+            labelCol: "name", valueCol: "price", color: "#a8d5b9",
             data: [
                 { name: "USA",     price: 3 },
                 { name: "Canada",  price: 2 },
@@ -859,7 +860,7 @@ function VisualizerTab() {
         },
         {
             title: "Order Status Distribution",
-            labelCol: "name", valueCol: "price", color: "#f59e0b",
+            labelCol: "name", valueCol: "price", color: "#e6bd76",
             data: [
                 { name: "completed", price: 8 },
                 { name: "shipped",   price: 4 },
@@ -871,12 +872,12 @@ function VisualizerTab() {
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-            <p style={{ fontSize: "13px", color: "#9CA3AF", margin: 0 }}>
-                Live bar charts generated from the demo e-commerce dataset. Connect your own database to visualize your actual data.
+            <p style={{ fontSize: "13px", color: "#b9beb4", margin: 0 }}>
+                Bar charts summarize the built-in demo dataset. Connect your database to visualize your own results.
             </p>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(380px,1fr))", gap: "16px" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(min(100%, 340px),1fr))", gap: "16px" }}>
                 {charts.map(chart => (
-                    <div key={chart.title} style={{ background: "#0d0f1a", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "14px", padding: "18px 20px" }}>
+                    <div key={chart.title} style={{ background: "#151715", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "14px", padding: "18px 20px" }}>
                         <p style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary, #fff)", margin: "0 0 16px" }}>{chart.title}</p>
                         <BarChart rows={chart.data} labelCol="name" valueCol="price" color={chart.color} />
                     </div>
@@ -886,15 +887,15 @@ function VisualizerTab() {
             {/* Metrics row */}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(160px,1fr))", gap: "12px" }}>
                 {[
-                    { label: "Total Customers",   val: "20",      color: "#6366f1" },
-                    { label: "Total Products",    val: "15",      color: "#a78bfa" },
-                    { label: "Total Orders",      val: "15",      color: "#10b981" },
-                    { label: "Total Employees",   val: "10",      color: "#06b6d4" },
-                    { label: "Avg Product Price", val: "$138.49", color: "#f59e0b" },
-                    { label: "Premium Customers", val: "8 (53%)", color: "#34d399" },
+                    { label: "Total Customers",   val: "15",      color: "#dafa9c" },
+                    { label: "Total Products",    val: "15",      color: "#b8cf9b" },
+                    { label: "Total Orders",      val: "15",      color: "#a8d5b9" },
+                    { label: "Total Employees",   val: "10",      color: "#b5d7c1" },
+                    { label: "Avg Product Price", val: "$138.49", color: "#e6bd76" },
+                    { label: "Premium Customers", val: "8 (53%)", color: "#dafa9c" },
                 ].map(m => (
-                    <div key={m.label} style={{ background: "#0d0f1a", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "12px", padding: "14px 16px" }}>
-                        <p style={{ fontSize: "10px", fontWeight: 700, color: "#6B7280", textTransform: "uppercase", letterSpacing: "0.08em", margin: "0 0 6px" }}>{m.label}</p>
+                    <div key={m.label} style={{ background: "#151715", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "12px", padding: "14px 16px" }}>
+                        <p style={{ fontSize: "10px", fontWeight: 700, color: "#8f8f8f", textTransform: "uppercase", letterSpacing: "0.08em", margin: "0 0 6px" }}>{m.label}</p>
                         <p style={{ fontSize: "20px", fontWeight: 800, color: m.color, margin: 0, letterSpacing: "-0.02em" }}>{m.val}</p>
                     </div>
                 ))}
@@ -906,59 +907,73 @@ function VisualizerTab() {
 // ── Main Demo Page ─────────────────────────────────────────────────────────────
 type DemoTab = "query" | "schema" | "profiler" | "visualizer";
 
-const DEMO_TABS: { id: DemoTab; label: string; icon: string; desc: string }[] = [
-    { id: "query",      label: "Query Studio",    icon: "⌨️",  desc: "Write SQL or ask in plain English" },
-    { id: "visualizer", label: "Data Visualizer", icon: "📊",  desc: "Charts & metrics from demo data"    },
-    { id: "schema",     label: "Schema Explorer", icon: "🗂️",  desc: "Browse tables, columns & types"    },
-    { id: "profiler",   label: "Data Profiler",   icon: "🔍",  desc: "Quality analysis & null rates"     },
+const DEMO_TABS: { id: DemoTab; label: string; icon: typeof Braces; desc: string }[] = [
+    { id: "query",      label: "Query Studio",    icon: Braces,    desc: "Write SQL or ask in plain English" },
+    { id: "visualizer", label: "Data Visualizer", icon: BarChart3, desc: "Charts & metrics from demo data"    },
+    { id: "schema",     label: "Schema Explorer", icon: GitBranch, desc: "Browse tables, columns & types"    },
+    { id: "profiler",   label: "Data Profiler",   icon: Search,    desc: "Quality analysis & null rates"     },
 ];
 
 export default function DemoPage() {
     const [activeTab, setActiveTab] = useState<DemoTab>("query");
 
     return (
-        <div style={{ minHeight: "100vh", background: "#060812", color: "#fff", fontFamily: "system-ui, -apple-system, sans-serif" }}>
+        <div className="demoExperience" style={{ minHeight: "100vh", background: "#0f0f0f", color: "#fff", fontFamily: '"Chivo", system-ui, sans-serif' }}>
             <style>{`
-                @keyframes spin { to { transform: rotate(360deg); } }
-                * { box-sizing: border-box; }
-                ::-webkit-scrollbar { width: 6px; height: 6px; }
-                ::-webkit-scrollbar-track { background: transparent; }
-                ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+                .demoExperience * { box-sizing: border-box; }
+                .demoExperience button, .demoExperience a { font-family: inherit; }
+                .demoExperience button:focus-visible, .demoExperience a:focus-visible { outline: 2px solid #dafa9c; outline-offset: 3px; }
+                .demoExperience nav { backdrop-filter: none !important; }
+                .demoExperience input { min-width: 0; }
+                .demoExperience table { display: block; max-width: 100%; overflow-x: auto; }
+                .demoExperience ::-webkit-scrollbar { width: 6px; height: 6px; }
+                .demoExperience ::-webkit-scrollbar-track { background: transparent; }
+                .demoExperience ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.16); border-radius: 999px; }
+                @media (max-width: 640px) {
+                    .demoExperience .demoNav { height: auto !important; min-height: 56px; flex-wrap: wrap; gap: 8px; padding: 8px 14px !important; }
+                    .demoExperience .demoNav > div:last-child { gap: 6px !important; }
+                    .demoExperience .demoNav > div:last-child > span { display: none; }
+                    .demoExperience .demoNav > div:last-child > a { padding: 8px 11px !important; }
+                    .demoExperience .demoHero { padding: 24px 16px 0 !important; }
+                    .demoExperience .demoContent { padding: 20px 16px 48px !important; }
+                    .demoExperience .demoTabs { flex-wrap: wrap; gap: 6px !important; }
+                    .demoExperience .demoTab { padding: 10px 12px !important; border-radius: 999px !important; font-size: 12px !important; }
+                }
             `}</style>
 
             {/* ── Top nav ── */}
-            <nav style={{ position: "sticky", top: 0, zIndex: 50, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 24px", height: "56px", background: "rgba(6,8,18,0.9)", borderBottom: "1px solid rgba(255,255,255,0.07)", backdropFilter: "blur(12px)" }}>
+            <nav className="demoNav" style={{ position: "sticky", top: 0, zIndex: 50, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 24px", height: "56px", background: "#0f0f0f", borderBottom: "1px solid rgba(255,255,255,0.12)" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                     <Link href="/" style={{ display: "flex", alignItems: "center", gap: "8px", textDecoration: "none" }}>
-                        <div style={{ width: "28px", height: "28px", borderRadius: "8px", background: "linear-gradient(135deg,#6366f1,#8b5cf6)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                            <svg width="14" height="14" fill="none" stroke="white" strokeWidth="2" viewBox="0 0 24 24">
+                        <div style={{ width: "28px", height: "28px", borderRadius: "8px", background: "#dafa9c", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                            <svg width="14" height="14" fill="none" stroke="#0f0f0f" strokeWidth="2" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 2.625c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125" />
                             </svg>
                         </div>
                         <span style={{ fontSize: "15px", fontWeight: 700, color: "#fff" }}>Talk2DB</span>
                     </Link>
-                    <span style={{ fontSize: "10px", fontWeight: 700, padding: "2px 10px", borderRadius: "20px", background: "rgba(6,182,212,0.12)", color: "#06b6d4", border: "1px solid rgba(6,182,212,0.25)", textTransform: "uppercase", letterSpacing: "0.08em" }}>
-                        Live Demo
+                    <span style={{ fontSize: "10px", fontWeight: 700, padding: "2px 10px", borderRadius: "20px", background: "rgba(181,215,193,0.12)", color: "#b5d7c1", border: "1px solid rgba(181,215,193,0.25)", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                        Interactive demo
                     </span>
                 </div>
 
                 <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                    <span style={{ fontSize: "12px", color: "#6B7280" }}>Using sample e-commerce data · No login required</span>
-                    <Link href="/auth/register" style={{ padding: "7px 16px", borderRadius: "8px", fontSize: "12px", fontWeight: 700, background: "linear-gradient(135deg,#6366f1,#8b5cf6)", color: "#fff", textDecoration: "none", boxShadow: "0 2px 10px rgba(99,102,241,0.35)" }}>
-                        Get Started Free →
+                    <span style={{ fontSize: "12px", color: "#8f8f8f" }}>Built-in dataset · No login required</span>
+                    <Link href="/auth/register" style={{ padding: "8px 16px", borderRadius: "999px", fontSize: "13px", fontWeight: 600, background: "#dafa9c", color: "#0f0f0f", textDecoration: "none", boxShadow: "none", whiteSpace: "nowrap" }}>
+                        Create account
                     </Link>
                 </div>
             </nav>
 
             {/* ── Hero banner ── */}
-            <div style={{ background: "linear-gradient(180deg, rgba(99,102,241,0.08) 0%, transparent 100%)", borderBottom: "1px solid rgba(255,255,255,0.06)", padding: "32px 24px 0" }}>
+            <div className="demoHero" style={{ background: "#141614", borderBottom: "1px solid rgba(255,255,255,0.08)", padding: "32px 24px 0" }}>
                 <div style={{ maxWidth: "1200px", margin: "0 auto" }}>
                     <div style={{ marginBottom: "24px" }}>
-                        <h1 style={{ fontSize: "clamp(22px,3vw,32px)", fontWeight: 900, margin: "0 0 8px", letterSpacing: "-0.03em" }}>
-                            Explore Talk2DB — No login needed
+                        <h1 style={{ fontSize: "clamp(22px,3vw,32px)", fontWeight: 500, margin: "0 0 8px", letterSpacing: "-0.03em" }}>
+                            Try the SQL workspace with sample data
                         </h1>
-                        <p style={{ fontSize: "14px", color: "#9CA3AF", margin: 0 }}>
-                            All tools below are running against a live sample e-commerce database (customers · products · orders · employees).
+                        <p style={{ fontSize: "14px", color: "#b9beb4", margin: 0 }}>
+                            Explore a built-in e-commerce dataset with customers, products, orders, and employees. No login is required.
                             Click any tab, run any query, explore freely.
                         </p>
                     </div>
@@ -967,40 +982,41 @@ export default function DemoPage() {
                     <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "0" }}>
                         {Object.entries(DEMO).map(([tbl, d]) => (
                             <div key={tbl} style={{ display: "flex", alignItems: "center", gap: "6px", padding: "5px 12px", borderRadius: "20px", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", fontSize: "11px" }}>
-                                <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#06b6d4", flexShrink: 0 }} />
-                                <span style={{ fontFamily: "monospace", color: "#06b6d4", fontWeight: 700 }}>{tbl}</span>
-                                <span style={{ color: "#4B5563" }}>{d.rows.length} rows</span>
+                                <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#b5d7c1", flexShrink: 0 }} />
+                                <span style={{ fontFamily: "monospace", color: "#b5d7c1", fontWeight: 700 }}>{tbl}</span>
+                                <span style={{ color: "#70766d" }}>{d.rows.length} rows</span>
                             </div>
                         ))}
-                        <div style={{ display: "flex", alignItems: "center", gap: "6px", padding: "5px 12px", borderRadius: "20px", background: "rgba(16,185,129,0.06)", border: "1px solid rgba(16,185,129,0.15)", fontSize: "11px", color: "#34d399", fontWeight: 600 }}>
-                            🔒 Read-only · Data resets on refresh
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px", padding: "5px 12px", borderRadius: "20px", background: "rgba(168,213,185,0.06)", border: "1px solid rgba(168,213,185,0.15)", fontSize: "11px", color: "#dafa9c", fontWeight: 600 }}>
+                            <LockKeyhole size={13} aria-hidden="true" /> Read-only · Data resets on refresh
                         </div>
                     </div>
 
                     {/* Tool tabs */}
-                    <div style={{ display: "flex", gap: "2px", marginTop: "20px" }}>
-                        {DEMO_TABS.map(t => (
-                            <button key={t.id} onClick={() => setActiveTab(t.id)} style={{
-                                padding: "12px 20px", border: "none", cursor: "pointer", transition: "all 0.15s", fontSize: "13px", fontWeight: 600,
-                                background: activeTab === t.id ? "#0d0f1a" : "transparent",
-                                color: activeTab === t.id ? "#fff" : "#6B7280",
-                                borderRadius: "10px 10px 0 0",
-                                borderTop: activeTab === t.id ? "2px solid #6366f1" : "2px solid transparent",
+                    <div className="demoTabs" style={{ display: "flex", gap: "2px", marginTop: "20px" }}>
+                        {DEMO_TABS.map(t => {
+                            const Icon = t.icon;
+                            return <button className="demoTab" key={t.id} type="button" aria-pressed={activeTab === t.id} onClick={() => setActiveTab(t.id)} style={{
+                                padding: "12px 20px", cursor: "pointer", transition: "all 0.15s", fontSize: "13px", fontWeight: 600,
+                                background: activeTab === t.id ? "#151715" : "transparent",
+                                color: activeTab === t.id ? "#fff" : "#8f8f8f",
+                                borderRadius: "999px",
+                                border: `1px solid ${activeTab === t.id ? "rgba(218,250,156,0.34)" : "rgba(255,255,255,0.1)"}`,
                                 display: "flex", alignItems: "center", gap: "7px",
                             }}
-                                onMouseEnter={e => { if (activeTab !== t.id) (e.currentTarget as HTMLElement).style.color = "#D1D5DB"; }}
-                                onMouseLeave={e => { if (activeTab !== t.id) (e.currentTarget as HTMLElement).style.color = "#6B7280"; }}
+                                onMouseEnter={e => { if (activeTab !== t.id) (e.currentTarget as HTMLElement).style.color = "#e5e7df"; }}
+                                onMouseLeave={e => { if (activeTab !== t.id) (e.currentTarget as HTMLElement).style.color = "#8f8f8f"; }}
                             >
-                                <span>{t.icon}</span>
+                                <Icon size={15} strokeWidth={1.8} aria-hidden="true" />
                                 <span>{t.label}</span>
-                            </button>
-                        ))}
+                            </button>;
+                        })}
                     </div>
                 </div>
             </div>
 
             {/* ── Tool content ── */}
-            <div style={{ maxWidth: "1200px", margin: "0 auto", padding: "28px 24px 60px" }}>
+            <div className="demoContent" style={{ maxWidth: "1200px", margin: "0 auto", padding: "28px 24px 60px" }}>
                 {activeTab === "query"      && <QueryTab />}
                 {activeTab === "visualizer" && <VisualizerTab />}
                 {activeTab === "schema"     && <SchemaTab />}
@@ -1008,22 +1024,21 @@ export default function DemoPage() {
             </div>
 
             {/* ── CTA footer ── */}
-            <div style={{ borderTop: "1px solid rgba(255,255,255,0.07)", background: "#0d0f1a", padding: "40px 24px", textAlign: "center" }}>
-                <h2 style={{ fontSize: "clamp(20px,3vw,28px)", fontWeight: 900, margin: "0 0 10px", letterSpacing: "-0.03em" }}>
-                    Ready to use it on <span style={{ background: "linear-gradient(135deg,#6366f1,#06b6d4)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>your own data?</span>
+            <div style={{ borderTop: "1px solid rgba(255,255,255,0.07)", background: "#151715", padding: "40px 24px", textAlign: "center" }}>
+                <h2 style={{ fontSize: "clamp(20px,3vw,28px)", fontWeight: 500, margin: "0 0 10px", letterSpacing: "-0.03em" }}>
+                    Connect Talk2DB to <span style={{ color: "#dafa9c" }}>your PostgreSQL data.</span>
                 </h2>
-                <p style={{ fontSize: "14px", color: "#9CA3AF", margin: "0 0 24px" }}>
-                    Connect your PostgreSQL database and get all tools with unlimited queries — free to start.
+                <p style={{ fontSize: "14px", color: "#b9beb4", margin: "0 0 24px" }}>
+                    Sign in to add a PostgreSQL connection and continue in the workspace.
                 </p>
                 <div style={{ display: "flex", gap: "12px", justifyContent: "center", flexWrap: "wrap" }}>
-                    <Link href="/auth/register" style={{ padding: "12px 28px", borderRadius: "10px", fontSize: "14px", fontWeight: 700, background: "linear-gradient(135deg,#6366f1,#8b5cf6)", color: "#fff", textDecoration: "none", boxShadow: "0 4px 18px rgba(99,102,241,0.35)" }}>
-                        Create Free Account
+                    <Link href="/auth/register" style={{ padding: "12px 24px", borderRadius: "999px", fontSize: "14px", fontWeight: 600, background: "#dafa9c", color: "#0f0f0f", textDecoration: "none", boxShadow: "none" }}>
+                        Create account
                     </Link>
-                    <Link href="/auth/login" style={{ padding: "12px 24px", borderRadius: "10px", fontSize: "14px", fontWeight: 600, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)", color: "#D1D5DB", textDecoration: "none" }}>
-                        Sign In
+                    <Link href="/auth/login" style={{ padding: "12px 24px", borderRadius: "999px", fontSize: "14px", fontWeight: 500, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.16)", color: "#e5e7df", textDecoration: "none" }}>
+                        Sign in
                     </Link>
                 </div>
-                <p style={{ fontSize: "11px", color: "#374151", margin: "16px 0 0" }}>No credit card · Takes 30 seconds</p>
             </div>
         </div>
     );

@@ -1,0 +1,141 @@
+.topbar {
+  position: sticky;
+  z-index: 20;
+  top: 0;
+  display: flex;
+  min-height: 68px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 0 32px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-base);
+}
+
+.leading,
+.actions,
+.guestGroup,
+.connectionGroup {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+}
+
+.leading { gap: 16px; }
+.pageTitle { display: grid; gap: 3px; }
+.pageTitle span { color: var(--text-tertiary); font-size: 11px; }
+.pageTitle strong { color: var(--text-primary); font-size: 15px; font-weight: 500; }
+.actions { gap: 10px; }
+.guestGroup,
+.connectionGroup { gap: 9px; }
+
+.iconButton,
+.themeButton {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
+}
+
+.iconButton:hover,
+.themeButton:hover { border-color: var(--border-focus); background: var(--bg-elevated); color: var(--text-primary); }
+
+.guestBadge,
+.connectionBadge {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.guestBadge svg { color: var(--text-tertiary); }
+.connectionBadge.connected { border-color: color-mix(in srgb, var(--success) 32%, var(--border)); }
+.connectionDot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--text-tertiary); }
+.connected .connectionDot { background: var(--success); }
+
+.connectionBadge select {
+  max-width: 145px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.connectionBadge option { color: #20231f; }
+
+.signIn,
+.register,
+.connectButton {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 13px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
+}
+
+.signIn:hover,
+.connectButton:hover { border-color: var(--border-focus); color: var(--text-primary); }
+
+.register {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #171a15;
+}
+
+.register:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 88%, #fff); color: #171a15; }
+
+.connectButton { border-color: var(--accent); background: var(--accent); color: #171a15; cursor: pointer; }
+.connectButton:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 88%, #fff); color: #171a15; }
+
+@media (max-width: 767px) {
+  .topbar { min-height: 62px; gap: 12px; padding-inline: 14px; }
+  .leading { gap: 10px; }
+  .pageTitle { gap: 1px; }
+  .pageTitle span { display: none; }
+  .pageTitle strong { max-width: 122px; overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+  .actions { gap: 7px; }
+  .guestGroup { gap: 6px; }
+  .guestBadge { display: none; }
+  .signIn, .register, .connectButton { min-height: 34px; padding-inline: 9px; font-size: 11px; }
+  .connectionBadge { max-width: 122px; min-height: 32px; gap: 6px; padding-inline: 8px; }
+  .connectionBadge select { max-width: 74px; }
+  .themeButton { width: 34px; height: 34px; }
+}
+
+@media (max-width: 420px) {
+  .pageTitle strong { max-width: 96px; }
+  .guestGroup .signIn { display: none; }
+  .connectButton span { display: none; }
+  .connectButton { width: 34px; padding: 0; }
+  .connectionBadge { max-width: 104px; }
+  .connectionBadge select { max-width: 54px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iconButton, .themeButton, .signIn, .register, .connectButton { transition: none; }
+}

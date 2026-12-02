@@ -79,7 +79,7 @@ class Talk2DBDemoE2E(unittest.TestCase):
         )
         field.clear()
         field.send_keys(prompt)
-        self.driver.find_element(By.XPATH, "//button[normalize-space()='▶ Run']").click()
+        self.driver.find_element(By.XPATH, "//button[normalize-space()='Run']").click()
 
     def result_table(self):
         # Call only after the expected result count appears, so this cannot
@@ -93,8 +93,9 @@ class Talk2DBDemoE2E(unittest.TestCase):
         )
 
     def test_01_public_demo_is_available_without_sign_in(self) -> None:
-        self.assertIn("No login needed", self.driver.find_element(By.TAG_NAME, "h1").text)
-        self.assertIn("Using sample e-commerce data", self.driver.find_element(By.TAG_NAME, "body").text)
+        self.assertIn("Try the SQL workspace with sample data", self.driver.find_element(By.TAG_NAME, "h1").text)
+        self.assertIn("No login is required", self.driver.find_element(By.TAG_NAME, "body").text)
+        self.assertIn("built-in e-commerce dataset", self.driver.find_element(By.TAG_NAME, "body").text)
         self.assertIn("Read-only", self.driver.find_element(By.TAG_NAME, "body").text)
         for label in ("Query Studio", "Data Visualizer", "Schema Explorer", "Data Profiler"):
             self.assertTrue(self.driver.find_elements(

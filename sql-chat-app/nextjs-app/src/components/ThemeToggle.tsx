@@ -2,29 +2,32 @@
 
 import * as React from "react";
 import { useTheme } from "next-themes";
-import { Sun, Moon } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
+
+interface ThemeToggleProps {
+    className?: string;
+}
 
 const subscribeToMount = () => () => {};
 const getClientMountSnapshot = () => true;
 const getServerMountSnapshot = () => false;
 
-export function ThemeToggle() {
+export function ThemeToggle({ className }: ThemeToggleProps) {
     const { theme, setTheme } = useTheme();
-    const mounted = React.useSyncExternalStore(
-        subscribeToMount,
-        getClientMountSnapshot,
-        getServerMountSnapshot,
-    );
+    const mounted = React.useSyncExternalStore(subscribeToMount, getClientMountSnapshot, getServerMountSnapshot);
 
-    if (!mounted) return <div style={{ width: 32, height: 32 }} />;
+    if (!mounted) return <span className={className} aria-hidden="true" />;
 
+    const dark = theme === "dark";
     return (
         <button
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            className="p-2 rounded-md hover:bg-black/10 dark:hover:bg-white/10 transition-colors"
-            title="Toggle theme"
+            type="button"
+            onClick={() => setTheme(dark ? "light" : "dark")}
+            className={className}
+            title={`Switch to ${dark ? "light" : "dark"} theme`}
+            aria-label={`Switch to ${dark ? "light" : "dark"} theme`}
         >
-            {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+            {dark ? <Sun size={17} strokeWidth={1.7} aria-hidden="true" /> : <Moon size={17} strokeWidth={1.7} aria-hidden="true" />}
         </button>
     );
 }
